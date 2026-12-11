@@ -4116,6 +4116,24 @@ body {
   user-select: none;
 }
 
+.app-sidebar .sidebar-icon {
+  display: block;
+  flex: 0 0 18px;
+  height: 18px;
+  width: 18px;
+  pointer-events: none;
+}
+
+.app-sidebar .sidebar-link-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-sidebar .sidebar-notification-count {
+  flex-shrink: 0;
+}
+
 .sidebar-group-toggle::-webkit-details-marker {
   display: none;
 }

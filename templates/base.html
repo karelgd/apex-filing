@@ -1,3 +1,4 @@
+{% from "_sidebar_icons.html" import sidebar_item %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -5,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Apex Document Filing{% endblock %}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='style.css') }}?v=20261109-lead-workflow" rel="stylesheet">
+  <link href="{{ url_for('static', filename='style.css') }}?v=20261211-sidebar-icons" rel="stylesheet">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <nav class="navbar navbar-expand-lg navbar-light bg-white app-topbar">
@@ -80,88 +81,88 @@
         <aside class="tool-sidebar app-sidebar">
           {% if current_user.role == 'apex' %}
           <span class="sidebar-label">Apex Admin</span>
-          <a class="tool-link {{ 'active' if request.endpoint == 'apex_dashboard' else '' }}" href="{{ url_for('apex_dashboard') }}">Dashboard</a>
-          <a class="tool-link {{ 'active' if request.endpoint in ['apex_knowledge_base_admin', 'apex_knowledge_module_detail', 'apex_knowledge_topic_edit'] else '' }}" href="{{ url_for('apex_knowledge_base_admin') }}">Knowledge Base Admin</a>
-          <a class="tool-link {{ 'active' if request.endpoint in ['agency_list', 'agency_create', 'agency_edit'] else '' }}" href="{{ url_for('agency_list') }}">Agencies</a>
-          <a class="tool-link {{ 'active' if request.endpoint in ['client_list', 'client_create', 'client_edit'] else '' }}" href="{{ url_for('client_list') }}">Clients</a>
-          <a class="tool-link {{ 'active' if request.endpoint in ['case_list', 'case_create', 'case_edit', 'case_review', 'generated_documents'] else '' }}" href="{{ url_for('case_list') }}">Cases</a>
+          <a class="tool-link {{ 'active' if request.endpoint == 'apex_dashboard' else '' }}" href="{{ url_for('apex_dashboard') }}">{{ sidebar_item('layout-dashboard', 'Dashboard') }}</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['apex_knowledge_base_admin', 'apex_knowledge_module_detail', 'apex_knowledge_topic_edit'] else '' }}" href="{{ url_for('apex_knowledge_base_admin') }}">{{ sidebar_item('book-open', 'Knowledge Base Admin') }}</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['agency_list', 'agency_create', 'agency_edit'] else '' }}" href="{{ url_for('agency_list') }}">{{ sidebar_item('building-2', 'Agencies') }}</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['client_list', 'client_create', 'client_edit'] else '' }}" href="{{ url_for('client_list') }}">{{ sidebar_item('users-round', 'Clients') }}</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['case_list', 'case_create', 'case_edit', 'case_review', 'generated_documents'] else '' }}" href="{{ url_for('case_list') }}">{{ sidebar_item('folders', 'Cases') }}</a>
           <span class="sidebar-label mt-4">Subscriptions</span>
-          <a class="tool-link {{ 'active' if request.endpoint in ['apex_form_filler_admin', 'apex_form_template_new', 'apex_form_builder'] else '' }}" href="{{ url_for('apex_form_filler_admin') }}">Form Filler Admin</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['apex_form_filler_admin', 'apex_form_template_new', 'apex_form_builder'] else '' }}" href="{{ url_for('apex_form_filler_admin') }}">{{ sidebar_item('clipboard-list', 'Form Filler Admin') }}</a>
           {% else %}
           <span class="sidebar-label">Agency tools</span>
-          <a class="tool-link {{ 'active' if request.endpoint == 'agency_dashboard' else '' }}" href="{{ url_for('agency_dashboard') }}">Dashboard</a>
+          <a class="tool-link {{ 'active' if request.endpoint == 'agency_dashboard' else '' }}" href="{{ url_for('agency_dashboard') }}">{{ sidebar_item('layout-dashboard', 'Dashboard') }}</a>
           <a class="tool-link {{ 'active' if request.endpoint in ['notifications', 'notification_detail'] else '' }}" href="{{ url_for('notifications') }}">
-            <span>Alerts</span>
+            {{ sidebar_item('bell', 'Alerts') }}
             {% if unread_notification_count %}
               <span class="sidebar-notification-count">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>
             {% endif %}
           </a>
           <a class="tool-link {{ 'active' if request.endpoint == 'agency_message_center' else '' }}" href="{{ url_for('agency_message_center') }}">
-            <span>Message Center</span>
+            {{ sidebar_item('messages-square', 'Message Center') }}
             {% if unread_message_count %}<span class="sidebar-notification-count">{{ unread_message_count if unread_message_count < 100 else '99+' }}</span>{% endif %}
           </a>
-          <a class="tool-link {{ 'active' if request.endpoint == 'agency_knowledge_base' else '' }}" href="{{ url_for('agency_knowledge_base') }}">Knowledge Base</a>
+          <a class="tool-link {{ 'active' if request.endpoint == 'agency_knowledge_base' else '' }}" href="{{ url_for('agency_knowledge_base') }}">{{ sidebar_item('book-open', 'Knowledge Base') }}</a>
           {% if can_manage_client_users_for_current_user() and not current_user.agency.has_tool('CRM') %}
-          <a class="tool-link {{ 'active' if request.endpoint in ['client_list', 'client_create', 'client_edit'] else '' }}" href="{{ url_for('client_list') }}">Clients</a>
+          <a class="tool-link {{ 'active' if request.endpoint in ['client_list', 'client_create', 'client_edit'] else '' }}" href="{{ url_for('client_list') }}">{{ sidebar_item('users-round', 'Clients') }}</a>
           {% endif %}
           {% if is_agency_owner() %}
             {% set staff_endpoints = ['translator_list', 'translator_edit', 'preparer_list', 'preparer_edit', 'crm_preparer_list', 'crm_preparer_edit', 'case_manager_list', 'case_manager_edit', 'lawyer_list', 'lawyer_edit', 'law_firm_list', 'law_firm_edit'] %}
             <details class="sidebar-group" {% if request.endpoint in staff_endpoints %}open{% endif %}>
-              <summary class="tool-link sidebar-group-toggle {{ 'active' if request.endpoint in staff_endpoints else '' }}">Staff</summary>
+              <summary class="tool-link sidebar-group-toggle {{ 'active' if request.endpoint in staff_endpoints else '' }}">{{ sidebar_item('users', 'Staff') }}</summary>
               <div class="sidebar-submenu">
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['translator_list', 'translator_edit'] else '' }}" href="{{ url_for('translator_list') }}">Translators</a>
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['preparer_list', 'preparer_edit', 'crm_preparer_list', 'crm_preparer_edit'] else '' }}" href="{{ url_for('preparer_list') }}">Form Preparers</a>
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['case_manager_list', 'case_manager_edit'] else '' }}" href="{{ url_for('case_manager_list') }}">Case Managers</a>
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['lawyer_list', 'lawyer_edit'] else '' }}" href="{{ url_for('lawyer_list') }}">Lawyers</a>
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['law_firm_list', 'law_firm_edit'] else '' }}" href="{{ url_for('law_firm_list') }}">Law Firms</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['translator_list', 'translator_edit'] else '' }}" href="{{ url_for('translator_list') }}">{{ sidebar_item('languages', 'Translators') }}</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['preparer_list', 'preparer_edit', 'crm_preparer_list', 'crm_preparer_edit'] else '' }}" href="{{ url_for('preparer_list') }}">{{ sidebar_item('clipboard-pen-line', 'Form Preparers') }}</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['case_manager_list', 'case_manager_edit'] else '' }}" href="{{ url_for('case_manager_list') }}">{{ sidebar_item('user-round-check', 'Case Managers') }}</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['lawyer_list', 'lawyer_edit'] else '' }}" href="{{ url_for('lawyer_list') }}">{{ sidebar_item('scale', 'Lawyers') }}</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['law_firm_list', 'law_firm_edit'] else '' }}" href="{{ url_for('law_firm_list') }}">{{ sidebar_item('landmark', 'Law Firms') }}</a>
               </div>
             </details>
           {% endif %}
           <span class="sidebar-label mt-4">Subscriptions</span>
           {% if show_zelle_inbox %}
             <a class="tool-link {{ 'active' if request.endpoint == 'zelle_inbox' else '' }}" href="{{ url_for('zelle_inbox') }}">
-              <span>Zelle</span>
+              {{ sidebar_item('circle-dollar-sign', 'Zelle') }}
               {% if unread_zelle_count %}
                 <span class="sidebar-notification-count" aria-label="{{ unread_zelle_count }} unread">{{ unread_zelle_count if unread_zelle_count < 100 else '99+' }}</span>
               {% endif %}
             </a>
           {% endif %}
           {% if (is_agency_owner() or current_user.staff_role == 'case_manager') and current_user.agency.has_tool('CRM') %}
-            <a class="tool-link {{ 'active' if request.endpoint in ['agreements', 'agreement_templates', 'agreement_template_new', 'agreement_template_edit', 'agreement_detail', 'agreement_new'] else '' }}" href="{{ url_for('agreements') }}">Agreements</a>
+            <a class="tool-link {{ 'active' if request.endpoint in ['agreements', 'agreement_templates', 'agreement_template_new', 'agreement_template_edit', 'agreement_detail', 'agreement_new'] else '' }}" href="{{ url_for('agreements') }}">{{ sidebar_item('file-pen-line', 'Agreements') }}</a>
           {% endif %}
           {% if current_user.agency.has_tool('CRM') %}
             {% set crm_endpoints = ['agency_crm', 'crm_leads', 'crm_lead_detail', 'crm_client_detail', 'crm_case_create', 'crm_case_edit', 'crm_case_detail', 'crm_invoice_create', 'crm_invoice_edit', 'crm_invoice_detail', 'crm_invoice_activity_edit', 'crm_appointment_create', 'crm_appointment_edit', 'crm_appointment_detail', 'crm_calendar', 'crm_reports', 'crm_reports_download', 'crm_survey_detail', 'crm_survey_resend', 'crm_statistics', 'crm_case_types', 'crm_case_type_delete'] %}
             {% set lead_page = request.endpoint == 'crm_leads' or (request.endpoint and request.endpoint.startswith('crm_lead_')) %}
             <details class="sidebar-group" {% if request.endpoint in crm_endpoints or lead_page %}open{% endif %}>
-              <summary class="tool-link sidebar-group-toggle {{ 'active' if request.endpoint in crm_endpoints or lead_page else '' }}">CRM</summary>
+              <summary class="tool-link sidebar-group-toggle {{ 'active' if request.endpoint in crm_endpoints or lead_page else '' }}">{{ sidebar_item('contact-round', 'CRM') }}</summary>
               <div class="sidebar-submenu">
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['agency_crm', 'crm_client_detail', 'crm_case_create', 'crm_case_edit', 'crm_case_detail', 'crm_invoice_create', 'crm_invoice_edit', 'crm_invoice_detail', 'crm_invoice_activity_edit', 'crm_appointment_create', 'crm_appointment_edit', 'crm_appointment_detail'] else '' }}" href="{{ url_for('agency_crm') }}">Clients</a>
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint == 'crm_calendar' else '' }}" href="{{ url_for('crm_calendar') }}">Calendar</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['agency_crm', 'crm_client_detail', 'crm_case_create', 'crm_case_edit', 'crm_case_detail', 'crm_invoice_create', 'crm_invoice_edit', 'crm_invoice_detail', 'crm_invoice_activity_edit', 'crm_appointment_create', 'crm_appointment_edit', 'crm_appointment_detail'] else '' }}" href="{{ url_for('agency_crm') }}">{{ sidebar_item('users-round', 'Clients') }}</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint == 'crm_calendar' else '' }}" href="{{ url_for('crm_calendar') }}">{{ sidebar_item('calendar-days', 'Calendar') }}</a>
                 {% if can_view_odaisa_leads() %}
-                  <a class="tool-link tool-sublink {{ 'active' if lead_page else '' }}" href="{{ url_for('crm_leads') }}">Leads</a>
+                  <a class="tool-link tool-sublink {{ 'active' if lead_page else '' }}" href="{{ url_for('crm_leads') }}">{{ sidebar_item('user-round-plus', 'Leads') }}</a>
                 {% endif %}
-                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['crm_reports', 'crm_reports_download', 'crm_survey_detail'] else '' }}" href="{{ url_for('crm_reports') }}">Reports</a>
+                <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['crm_reports', 'crm_reports_download', 'crm_survey_detail'] else '' }}" href="{{ url_for('crm_reports') }}">{{ sidebar_item('chart-no-axes-combined', 'Reports') }}</a>
                 {% if is_agency_owner() %}
-                  <a class="tool-link tool-sublink {{ 'active' if request.endpoint == 'crm_statistics' else '' }}" href="{{ url_for('crm_statistics') }}">Statistics</a>
-                  <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['crm_case_types', 'crm_case_type_delete'] else '' }}" href="{{ url_for('crm_case_types') }}">Case Types</a>
+                  <a class="tool-link tool-sublink {{ 'active' if request.endpoint == 'crm_statistics' else '' }}" href="{{ url_for('crm_statistics') }}">{{ sidebar_item('chart-column-increasing', 'Statistics') }}</a>
+                  <a class="tool-link tool-sublink {{ 'active' if request.endpoint in ['crm_case_types', 'crm_case_type_delete'] else '' }}" href="{{ url_for('crm_case_types') }}">{{ sidebar_item('tags', 'Case Types') }}</a>
                 {% endif %}
               </div>
             </details>
           {% endif %}
           {% if current_user.agency.has_tool('Form Filler') and can_use_form_filler_for_current_user() %}
-            <a class="tool-link {{ 'active' if request.endpoint in ['agency_form_filler', 'case_list', 'case_create', 'case_edit', 'case_review', 'generated_documents'] else '' }}" href="{{ url_for('agency_form_filler') }}">Form Filler</a>
+            <a class="tool-link {{ 'active' if request.endpoint in ['agency_form_filler', 'case_list', 'case_create', 'case_edit', 'case_review', 'generated_documents'] else '' }}" href="{{ url_for('agency_form_filler') }}">{{ sidebar_item('clipboard-list', 'Form Filler') }}</a>
           {% endif %}
           {% if current_user.agency.has_tool('Motion Creation') and can_use_motion_creation_for_current_user() %}
-            <a class="tool-link {{ 'active' if request.endpoint in ['agency_motions', 'motion_template_new', 'motion_template_edit', 'motion_template_delete', 'motion_create', 'motion_edit', 'motion_detail', 'motion_download', 'motion_pdf', 'motion_delete'] else '' }}" href="{{ url_for('agency_motions') }}">Motion Creation</a>
+            <a class="tool-link {{ 'active' if request.endpoint in ['agency_motions', 'motion_template_new', 'motion_template_edit', 'motion_template_delete', 'motion_create', 'motion_edit', 'motion_detail', 'motion_download', 'motion_pdf', 'motion_delete'] else '' }}" href="{{ url_for('agency_motions') }}">{{ sidebar_item('gavel', 'Motion Creation') }}</a>
           {% endif %}
           {% if current_user.agency.has_tool('Joinder') and can_use_joinder_for_current_user() %}
-            <a class="tool-link {{ 'active' if request.endpoint in ['agency_joinder', 'joinder_search_pdf', 'joinder_client_create', 'joinder_client_detail', 'joinder_client_edit', 'joinder_client_delete', 'joinder_document_upload', 'joinder_document_view', 'joinder_document_download', 'joinder_document_delete', 'joinder_note_create'] else '' }}" href="{{ url_for('agency_joinder') }}">Joinder</a>
+            <a class="tool-link {{ 'active' if request.endpoint in ['agency_joinder', 'joinder_search_pdf', 'joinder_client_create', 'joinder_client_detail', 'joinder_client_edit', 'joinder_client_delete', 'joinder_document_upload', 'joinder_document_view', 'joinder_document_download', 'joinder_document_delete', 'joinder_note_create'] else '' }}" href="{{ url_for('agency_joinder') }}">{{ sidebar_item('link-2', 'Joinder') }}</a>
           {% endif %}
           {% if current_user.agency.has_tool('Power of Attorney Creator') %}
-            <span class="tool-link muted">Power of Attorney</span>
+            <span class="tool-link muted">{{ sidebar_item('shield-check', 'Power of Attorney') }}</span>
           {% endif %}
           {% if current_user.agency.has_tool('Contract Generator') %}
-            <span class="tool-link muted">Contract Generator</span>
+            <span class="tool-link muted">{{ sidebar_item('file-text', 'Contract Generator') }}</span>
           {% endif %}
           {% endif %}
         </aside>
