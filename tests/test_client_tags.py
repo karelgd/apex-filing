@@ -56,6 +56,10 @@ class ClientTagsTest(unittest.TestCase):
         page = self.web.get("/clients/new")
         self.assertIn(b"Priority", page.data)
         self.assertNotIn(b"Other agency", page.data)
+        form = BeautifulSoup(page.data, "html.parser")
+        self.assertEqual(form.select_one('#client-tag-picker [data-create-client-tag]').get_text(strip=True), '+ Create tag')
+        self.assertIsNotNone(form.select_one('#client-tag-picker input[name="new_tag_name"]'))
+        self.assertTrue(form.select_one('#client-tag-editor').has_attr('hidden'))
         response = self.web.post("/clients/new", data=dict(self.DETAILS, tag_ids=["1", "2"], new_tag_name="VIP"))
         self.assertEqual(response.status_code, 302)
         with self.app.app_context():
@@ -71,6 +75,7 @@ class ClientTagsTest(unittest.TestCase):
         self.assertEqual(self.web.post("/clients/1/edit", data=dict(self.DETAILS, tag_ids=["1", "2"],
                                                                   new_tag_name="priority")).status_code, 302)
         page = BeautifulSoup(self.web.get("/clients/1/edit").data, "html.parser")
+        self.assertIsNotNone(page.select_one('#client-tag-picker [data-create-client-tag]'))
         self.assertEqual(len(page.select('input[name="tag_ids"][checked]')), 2)
         self.assertIn(b"Priority", self.web.get("/agency/crm/clients/1").data)
         self.assertEqual(self.web.post("/clients/1/edit", data=dict(self.DETAILS, tag_ids=["2"])).status_code, 302)
@@ -82,6 +87,12 @@ class ClientTagsTest(unittest.TestCase):
             self.assertEqual(db.session.get(Client, 1).crm_tags, [])
             self.assertEqual(db.session.get(CrmCase, 1).tag_id, 2)
             self.assertTrue(any("Tags changed" in (row.details or "") for row in CrmClientActivityLog.query.all()))
+
+    def test_edit_creates_and_assigns_new_tag(self):
+        response = self.web.post("/clients/1/edit", data=dict(self.DETAILS, tag_ids=["1"], new_tag_name="New referral"))
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual({tag.name for tag in db.session.get(Client, 1).crm_tags}, {"Priority", "New referral"})
 
     def test_search_by_tag_and_untagged(self):
         self.web.post("/clients/new", data=dict(self.DETAILS, tag_ids=["1", "2"]))

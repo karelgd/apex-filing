@@ -45,10 +45,19 @@
               </label>
             {% endfor %}
             <p class="p-3 mb-0 text-secondary" data-no-client-tags {% if client_tags %}hidden{% endif %}>No existing tags.</p>
+            <div class="client-tag-create">
+              <button type="button" class="btn btn-link text-start w-100" data-create-client-tag aria-controls="client-tag-editor" aria-expanded="{{ 'true' if request.form.get('new_tag_name') else 'false' }}">+ Create tag</button>
+              <div id="client-tag-editor" class="p-3 pt-0" {% if not request.form.get('new_tag_name') %}hidden{% endif %}>
+                <label class="form-label" for="new-client-tag">New tag name</label>
+                <input class="form-control" id="new-client-tag" name="new_tag_name" maxlength="80" value="{{ request.form.get('new_tag_name', '') }}">
+                <div class="d-flex gap-2 mt-2">
+                  <button type="button" class="btn btn-primary btn-sm" data-use-client-tag>Use tag</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" data-cancel-client-tag>Cancel</button>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
-        <label class="form-label" for="new-client-tag">New tag (optional)</label>
-        <input class="form-control" id="new-client-tag" name="new_tag_name" maxlength="80" value="{{ request.form.get('new_tag_name', '') }}">
       </fieldset>
     </div>
     {% if client %}

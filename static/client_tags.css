@@ -8,3 +8,5 @@
 .client-tag-option span { min-width: 0; overflow-wrap: anywhere; }
 .client-tag-option:hover, .client-tag-option:focus-within { background: #f0f3f5; }
 .client-tag-picker > summary:focus-visible { outline: 2px solid #126b68; outline-offset: 2px; }
+.client-tag-create { border-top: 1px solid #ced4da; }
+.client-tag-create > button { padding: 12px 14px; }
