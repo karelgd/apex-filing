@@ -9,6 +9,11 @@
     <div class="crm-client-identity">
       <span class="crm-kicker">Client profile</span>
       <h1>{{ client.full_name }}</h1>
+      {% if client.crm_tags %}
+        <div class="d-flex flex-wrap gap-1 mb-2" aria-label="Client tags">
+          {% for tag in client.crm_tags %}<span class="badge text-bg-light border text-wrap text-break">{{ tag.name }}</span>{% endfor %}
+        </div>
+      {% endif %}
       <div class="crm-client-facts">
         <span><strong>Address:</strong> {{ client.display_address }}</span>
         <span><strong>Phone:</strong> {{ client.phone }}</span>

@@ -23,6 +23,34 @@
         {% endfor %}
       </select>
     </div>
+    <div class="col-12">
+      <fieldset class="client-tags-fieldset border-0 p-0">
+        <legend class="form-label fs-6">Tags (optional)</legend>
+        <input type="hidden" name="client_tags_present" value="1">
+        {% if request.method == 'POST' %}
+          {% set selected_tag_ids = request.form.getlist('tag_ids') %}
+        {% elif client %}
+          {% set selected_tag_ids = client.crm_tags|map(attribute='id')|map('string')|list %}
+        {% else %}
+          {% set selected_tag_ids = [] %}
+        {% endif %}
+        <details class="client-tag-picker mb-2" id="client-tag-picker">
+          <summary class="form-select"><span data-tag-summary>No tags</span></summary>
+          <div class="client-tag-options">
+            {% for tag in client_tags %}
+              <label class="client-tag-option" data-tag-agency="{{ tag.agency_id }}">
+                <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" name="tag_ids" value="{{ tag.id }}"
+                       data-tag-name="{{ tag.name }}" {% if tag.id|string in selected_tag_ids %}checked{% endif %}>
+                <span>{{ tag.name }}{% if agencies|length > 1 %} <small>({{ tag.agency.agency_name }})</small>{% endif %}</span>
+              </label>
+            {% endfor %}
+            <p class="p-3 mb-0 text-secondary" data-no-client-tags {% if client_tags %}hidden{% endif %}>No existing tags.</p>
+          </div>
+        </details>
+        <label class="form-label" for="new-client-tag">New tag (optional)</label>
+        <input class="form-control" id="new-client-tag" name="new_tag_name" maxlength="80" value="{{ request.form.get('new_tag_name', '') }}">
+      </fieldset>
+    </div>
     {% if client %}
       <div class="col-md-6">
         <label class="form-label">Assigned user / case manager</label>
@@ -64,4 +92,9 @@
     <a class="btn btn-outline-secondary" href="{{ url_for('agency_crm') if current_user.role == 'agency' and current_user.agency.has_tool('CRM') else url_for('client_list') }}">Cancel</a>
   </div>
 </form>
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='client_tags.css') }}">
+  <script src="{{ url_for('static', filename='client_tags.js') }}"></script>
 {% endblock %}

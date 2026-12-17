@@ -78,6 +78,16 @@
         <input class="form-control" type="date" name="created_on" value="{{ created_on }}">
       </div>
       <div>
+        <label class="form-label" for="client-tag-filter">Client tag</label>
+        <select class="form-select" id="client-tag-filter" name="client_tag_id">
+          <option value="">Any tag</option>
+          <option value="none" {% if client_tag_id == 'none' %}selected{% endif %}>No tags</option>
+          {% for tag in client_tags %}
+            <option value="{{ tag.id }}" {% if client_tag_id == tag.id|string %}selected{% endif %}>{{ tag.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
         <label class="form-label">From</label>
         <input class="form-control" type="date" name="created_from" value="{{ created_from }}">
       </div>
@@ -106,7 +116,11 @@
         {% endif %}
         {% for client in clients %}
           <div class="crm-client-result">
-            <strong>{{ client.full_name }}</strong>
+            <div><strong>{{ client.full_name }}</strong>
+              <div class="d-flex flex-wrap gap-1 mt-1">
+                {% for tag in client.crm_tags %}<span class="badge text-bg-light border text-wrap text-break">{{ tag.name }}</span>{% endfor %}
+              </div>
+            </div>
             <span>{{ client.a_number or 'Not provided' }}</span>
             <span>{{ client.phone }}</span>
             <span>{{ client.email }}</span>

@@ -43,9 +43,9 @@ try:
 except ImportError:  # Pillow is required only for credential JPG downloads.
     Image = ImageDraw = ImageFont = None
 from werkzeug.utils import secure_filename
-from sqlalchemy import func, inspect, or_, text
+from sqlalchemy import and_, func, inspect, or_, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 import click
 try:
     import requests
@@ -3762,6 +3762,7 @@ def agency_can_create_case_type(agency, case_type):
 
 
 def register_routes(app, csrf):
+    from client_tags import apply_client_tags, client_tag_form_options
     from agreements import Agreement, register_agreements
     from employee_payments import register_employee_payments
     from zelle_inbox import register_zelle_inbox
@@ -5253,10 +5254,19 @@ def register_routes(app, csrf):
         created_on = request.args.get("created_on", "").strip()
         created_from = request.args.get("created_from", "").strip()
         created_to = request.args.get("created_to", "").strip()
+        client_tag_id = request.args.get("client_tag_id", "").strip()
         searched = request.args.get("searched") == "1"
         clients = []
         if searched:
-            clients_query = Client.query.filter_by(agency_id=current_user.agency_id)
+            clients_query = Client.query.filter_by(agency_id=current_user.agency_id).options(selectinload(Client.crm_tags))
+            if client_tag_id == "none":
+                clients_query = clients_query.filter(~Client.crm_tags.any())
+            elif client_tag_id:
+                if not client_tag_id.isdigit() or len(client_tag_id) > 10 or int(client_tag_id) > 2_147_483_647:
+                    abort(400)
+                clients_query = clients_query.filter(Client.crm_tags.any(
+                    and_(CrmCaseTag.id == int(client_tag_id), CrmCaseTag.agency_id == current_user.agency_id)
+                ))
             if search:
                 lowered_search = f"%{search.lower()}%"
                 clients_query = clients_query.filter(
@@ -5305,6 +5315,8 @@ def register_routes(app, csrf):
             created_on=created_on,
             created_from=created_from,
             created_to=created_to,
+            client_tag_id=client_tag_id,
+            client_tags=CrmCaseTag.query.filter_by(agency_id=current_user.agency_id).order_by(CrmCaseTag.name).all(),
         )
 
     @app.route("/agency/crm/calendar")
@@ -6520,7 +6532,9 @@ def register_routes(app, csrf):
                 client.username = generated_client_username(client.first_name, client.last_name)
             elif username_taken(client.username, client):
                 flash("That username is already in use. Please choose another one.", "danger")
-                return render_template("client_form.html", client=client, agencies=agencies)
+                return render_template("client_form.html", client=client, agencies=agencies,
+                                       client_tags=client_tag_form_options(agencies))
+            apply_client_tags(client)
             password = request.form.get("password", "").strip() or generated_client_password()
             stage_new_client(client, password, creator)
             notify_client_welcome(client, password)
@@ -6529,7 +6543,8 @@ def register_routes(app, csrf):
             if current_user.role == "agency" and can_use_crm(current_user.agency):
                 return redirect(url_for("agency_crm", searched=1, q=client.full_name))
             return redirect(url_for("client_list"))
-        return render_template("client_form.html", client=None, agencies=agencies)
+        return render_template("client_form.html", client=None, agencies=agencies,
+                               client_tags=client_tag_form_options(agencies))
 
     @app.route("/clients/<int:client_id>/edit", methods=["GET", "POST"])
     @role_required("apex", "agency")
@@ -6555,13 +6570,16 @@ def register_routes(app, csrf):
                 "Email": client.email,
                 "Address": client.display_address,
                 "Username": client.username,
+                "Tags": ", ".join(sorted(tag.name for tag in client.crm_tags)),
             }
             populate_client_from_form(client)
             if not client.username:
                 client.username = generated_client_username(client.first_name, client.last_name)
             elif username_taken(client.username, client):
                 flash("That username is already in use. Please choose another one.", "danger")
-                return render_template("client_form.html", client=client, agencies=agencies, assignment_options=client_assignment_options(client))
+                return render_template("client_form.html", client=client, agencies=agencies,
+                                       assignment_options=client_assignment_options(client), client_tags=client_tag_form_options(agencies))
+            apply_client_tags(client)
             password = request.form.get("password", "").strip()
             password_changed = bool(password and password != (client.portal_password or ""))
             if password_changed:
@@ -6577,6 +6595,7 @@ def register_routes(app, csrf):
                 "Email": client.email,
                 "Address": client.display_address,
                 "Username": client.username,
+                "Tags": ", ".join(sorted(tag.name for tag in client.crm_tags)),
             }
             for label, old_value in previous_values.items():
                 new_value = current_values[label]
@@ -6593,7 +6612,8 @@ def register_routes(app, csrf):
                 return redirect(url_for("agency_crm", searched=1, q=client.full_name))
             return redirect(url_for("client_list"))
         db.session.commit()
-        return render_template("client_form.html", client=client, agencies=agencies, assignment_options=client_assignment_options(client))
+        return render_template("client_form.html", client=client, agencies=agencies,
+                               assignment_options=client_assignment_options(client), client_tags=client_tag_form_options(agencies))
 
     @app.route("/clients/<int:client_id>/delete", methods=["POST"])
     @role_required("apex", "agency")

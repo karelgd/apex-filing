@@ -161,6 +161,7 @@ class OdaisaLeadTest(unittest.TestCase):
             lead = CrmLead.query.one()
             self.assertIsNotNone(lead.consented_at)
             client = Client.query.one()
+            self.assertEqual(client.crm_tags, [])
             self.assertEqual(lead.converted_client_id, client.id)
             self.assertEqual((client.assigned_to_role, client.assigned_to_id), ("agency_case_manager", self.manager_id))
             self.assertEqual((client.full_name, client.a_number, client.street_address), ("Ana Maria Example", "001234567", "123 Example St"))

@@ -14,6 +14,13 @@ agency_subscriptions = db.Table(
     db.Column("tool_id", db.Integer, db.ForeignKey("subscription_tool.id"), primary_key=True),
 )
 
+client_tag_assignments = db.Table(
+    "client_tag_assignments",
+    db.Column("client_id", db.Integer, db.ForeignKey("client.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("tag_id", db.Integer, db.ForeignKey("crm_case_tag.id", ondelete="CASCADE"), primary_key=True),
+    db.Index("ix_client_tag_assignments_tag", "tag_id"),
+)
+
 
 class PasswordMixin:
     password_hash = db.Column(db.String(255))
@@ -410,6 +417,7 @@ class Client(UserMixin, PasswordMixin, db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     agency = db.relationship("Agency", back_populates="clients")
+    crm_tags = db.relationship("CrmCaseTag", secondary=client_tag_assignments, order_by="CrmCaseTag.name")
     cases = db.relationship("Case", back_populates="client", cascade="all, delete-orphan")
     crm_cases = db.relationship("CrmCase", back_populates="client", cascade="all, delete-orphan")
     crm_invoices = db.relationship("CrmInvoice", back_populates="client", cascade="all, delete-orphan")
