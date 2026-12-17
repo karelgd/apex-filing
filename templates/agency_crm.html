@@ -85,6 +85,7 @@
           {% for tag in client_tags %}
             <option value="{{ tag.id }}" {% if client_tag_id == tag.id|string %}selected{% endif %}>{{ tag.name }}</option>
           {% endfor %}
+          <option value="create">+ Create tag</option>
         </select>
       </div>
       <div>
@@ -136,4 +137,22 @@
     </div>
   </section>
 </div>
+<dialog id="search-tag-dialog" class="search-tag-dialog" aria-labelledby="search-tag-title">
+  <form id="search-tag-form" action="{{ url_for('crm_client_tag_create') }}" method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2 class="h5 mb-3" id="search-tag-title">Create tag</h2>
+    <label class="form-label" for="search-tag-name">Tag name</label>
+    <input class="form-control" id="search-tag-name" name="name" maxlength="80" required autofocus>
+    <p class="text-danger mt-2 mb-0" data-tag-error role="alert" hidden></p>
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-primary" type="submit">Create tag</button>
+      <button class="btn btn-outline-secondary" type="button" data-close-tag-dialog>Cancel</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='client_tag_search.css') }}">
+  <script src="{{ url_for('static', filename='client_tag_search.js') }}"></script>
 {% endblock %}

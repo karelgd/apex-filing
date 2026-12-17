@@ -12,6 +12,11 @@ Client tag edits appear in the existing client activity log.
 CRM client search offers Any tag, No tags, and individual tags. It combines with
 the existing client/date/staff filters. Tag badges appear in search results and
 the client profile.
+The search filter also includes + Create tag. This opens a tag-name dialog and
+saves the tag to the current agency's catalogue without assigning any client or
+case. The new tag is selected in the filter, ready for the next search; all other
+search criteria stay unchanged. Empty names and names over 80 characters are
+rejected. Creation requires agency CRM access and CSRF validation.
 
 ## Deployment
 

@@ -94,6 +94,44 @@ class ClientTagsTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual({tag.name for tag in db.session.get(Client, 1).crm_tags}, {"Priority", "New referral"})
 
+    def test_search_creates_standalone_tag_without_assigning_clients(self):
+        page = BeautifulSoup(self.web.get("/agency/crm").data, "html.parser")
+        self.assertEqual(page.select_one('#client-tag-filter option[value="create"]').get_text(strip=True), '+ Create tag')
+        response = self.web.post("/agency/crm/client-tags", data={"name": "  Campaign  ", "agency_id": "2"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["name"], "Campaign")
+        tag_id = response.json["id"]
+        duplicate = self.web.post("/agency/crm/client-tags", data={"name": "campaign"})
+        self.assertEqual(duplicate.json["id"], tag_id)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(CrmCaseTag, tag_id).agency_id, 1)
+            self.assertEqual(CrmCaseTag.query.filter_by(agency_id=1).count(), 3)
+            self.assertEqual(db.session.get(Client, 1).crm_tags, [])
+            self.assertEqual(Client.query.count(), 1)
+        page = BeautifulSoup(self.web.get("/agency/crm").data, "html.parser")
+        self.assertEqual(page.select_one(f'#client-tag-filter option[value="{tag_id}"]').get_text(), "Campaign")
+        self.assertNotIn(b"Legacy Client", self.web.get(f"/agency/crm?searched=1&client_tag_id={tag_id}").data)
+        self.welcome.assert_not_called()
+
+    def test_standalone_tag_validation_and_access(self):
+        for name in ("", "   ", "x" * 81):
+            response = self.web.post("/agency/crm/client-tags", data={"name": name})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("error", response.json)
+        with patch.dict(self.app.config, WTF_CSRF_ENABLED=True):
+            self.assertEqual(self.web.post("/agency/crm/client-tags", data={"name": "Blocked"}).status_code, 400)
+        self.assertIn(self.app.test_client().post("/agency/crm/client-tags", data={"name": "Blocked"}).status_code, (302, 401))
+        self.web.post("/login/agency", data={"username": "owner2", "password": "test-password"})
+        response = self.web.post("/agency/crm/client-tags", data={"name": "Priority"})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.json["id"], 1)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(CrmCaseTag, response.json["id"]).agency_id, 2)
+            agency = db.session.get(Agency, 2)
+            agency.subscriptions.clear()
+            db.session.commit()
+        self.assertEqual(self.web.post("/agency/crm/client-tags", data={"name": "Blocked"}).status_code, 403)
+
     def test_search_by_tag_and_untagged(self):
         self.web.post("/clients/new", data=dict(self.DETAILS, tag_ids=["1", "2"]))
         def names(query):

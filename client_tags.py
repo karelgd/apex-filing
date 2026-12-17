@@ -12,6 +12,16 @@ def client_tag_form_options(agencies):
     ).all()
 
 
+def find_or_create_client_tag(agency_id, name):
+    tag = CrmCaseTag.query.filter(CrmCaseTag.agency_id == agency_id,
+                                 func.lower(CrmCaseTag.name) == name.lower()).first()
+    if tag is None:
+        tag = CrmCaseTag(agency_id=agency_id, name=name)
+        db.session.add(tag)
+        db.session.flush()
+    return tag
+
+
 def apply_client_tags(client):
     supplied = (request.form.get("client_tags_present") == "1" or request.form.getlist("tag_ids")
                 or request.form.get("new_tag_name", "").strip())
@@ -34,12 +44,7 @@ def apply_client_tags(client):
     if len(name) > 80:
         abort(400, description="Tag names must be 80 characters or fewer.")
     if name:
-        tag = CrmCaseTag.query.filter(CrmCaseTag.agency_id == client.agency_id,
-                                     func.lower(CrmCaseTag.name) == name.lower()).first()
-        if tag is None:
-            tag = CrmCaseTag(agency_id=client.agency_id, name=name)
-            db.session.add(tag)
-            db.session.flush()
+        tag = find_or_create_client_tag(client.agency_id, name)
         if tag not in tags:
             tags.append(tag)
     client.crm_tags = tags

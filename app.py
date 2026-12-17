@@ -3762,7 +3762,7 @@ def agency_can_create_case_type(agency, case_type):
 
 
 def register_routes(app, csrf):
-    from client_tags import apply_client_tags, client_tag_form_options
+    from client_tags import apply_client_tags, client_tag_form_options, find_or_create_client_tag
     from agreements import Agreement, register_agreements
     from employee_payments import register_employee_payments
     from zelle_inbox import register_zelle_inbox
@@ -5318,6 +5318,18 @@ def register_routes(app, csrf):
             client_tag_id=client_tag_id,
             client_tags=CrmCaseTag.query.filter_by(agency_id=current_user.agency_id).order_by(CrmCaseTag.name).all(),
         )
+
+    @app.route("/agency/crm/client-tags", methods=["POST"])
+    @role_required("agency")
+    def crm_client_tag_create():
+        if not can_use_crm(current_user.agency):
+            abort(403)
+        name = request.form.get("name", "").strip()
+        if not name or len(name) > 80:
+            return jsonify(error="Enter a tag name between 1 and 80 characters."), 400
+        tag = find_or_create_client_tag(current_user.agency_id, name)
+        db.session.commit()
+        return jsonify(id=tag.id, name=tag.name)
 
     @app.route("/agency/crm/calendar")
     @role_required("agency")
