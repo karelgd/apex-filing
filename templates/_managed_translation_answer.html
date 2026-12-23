@@ -1,0 +1,7 @@
+<div class="managed-answer">
+  <label class="form-label" for="translation-{{ question.id }}">{{ question.prompt_en }}</label>
+  <div class="small text-secondary mb-2">English draft · {{ 'Staff edited' if question.translation_origin == 'manual' else 'Automatic translation: review against original' if question.translation_origin == 'automatic' else 'Translation not yet available' }}</div>
+  <input type="hidden" name="translation_source_{{ question.id }}" value="{{ question.source_hash }}">
+  <textarea class="form-control" id="translation-{{ question.id }}" name="translation_{{ question.id }}" rows="6" maxlength="30000">{{ question.value }}</textarea>
+  <details class="mt-2"><summary>Client's original answer</summary><div class="mt-2" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ question.original_value }}</div></details>
+</div>

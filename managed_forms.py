@@ -18,6 +18,7 @@ from managed_i589_content import PAIRS, RESERVED, SECTIONS, address_title, choic
 from forms import US_STATES, normalize_us_phone
 from managed_i589_workflow import (DATA_KEY, MAX_ROWS, SIBLING_FIELDS, NARRATIVE_CONTROLS,
                                     NARRATIVE_GROUPS, Branches, apply_branches, workflow_specs)
+import managed_translation
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -324,6 +325,9 @@ def save_answers(case, questions):
 
 
 def client_questionnaire(case):
+    gate = managed_translation.consent_gate(case)
+    if gate is not None:
+        return gate
     flat = questions_and_answers(case, client=True)
     workflow = workflow_values(case)
     full_steps = client_steps(flat)
@@ -387,6 +391,7 @@ def client_page(case, questions, current, index, first_missing, phone_error=Fals
     percent = round(answered * 100 / max(1, len(questions)), 1)
     return render_template("managed_questionnaire.html", case=case, current_question=current,
                            all_questions=questions, current_index=index+1, first_missing=first_missing,
+                           translation_enabled=managed_translation.enabled(case),
                            answered=answered, percent=percent, states=US_STATES, phone_error=phone_error,
                            answer_error=answer_error, edition=catalogue()["edition"])
 
@@ -396,13 +401,19 @@ def review(case, generate=False):
     questions = [q for q in apply_branches(flat, flat, workflow_values(case)) if q["key"] not in {"i589_320", "i589_322"}]
     if request.method == "POST":
         try:
-            save_answers(case, questions)
+            if managed_translation.enabled(case):
+                managed_translation.save_english(case, questions)
+            save_answers(case, [q for q in questions if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
         except QuestionAnswerError as error:
             db.session.rollback()
             for spec in questions:
                 spec["value"] = request.form.get(f"question_{spec['id']}", spec["value"])
             return review_page(case, questions, answer_error=error), 400
         if generate:
+            if managed_translation.enabled(case) and managed_translation.missing(case, managed_translation.active_questions(case)):
+                db.session.commit()
+                flash("English translations are still missing. Complete and review them before generating the PDF.", "warning")
+                return redirect(url_for("case_review", case_id=case.id))
             date_question = CaseQuestion.query.filter_by(case_type=CODE, field_key="i589_322").one()
             answer = next((a for a in case.answers if a.question_id == date_question.id), None)
             if answer is None:
@@ -432,7 +443,8 @@ def review(case, generate=False):
 def review_page(case, questions, answer_error=None):
     from managed_preview import preview_pdf
     page_count = len(PdfReader(BytesIO(preview_pdf(case))).pages)
-    return render_template("managed_review.html", case=case, questions=questions,
+    return render_template("managed_review.html", case=case, questions=managed_translation.decorate(case, questions),
+                           translation_enabled=managed_translation.enabled(case),
                            edition=catalogue()["edition"], answer_error=answer_error, page_count=page_count)
 
 
@@ -461,7 +473,7 @@ def pdf_questions(case):
             if enabled:
                 offset = number - (334 if number < 381 else 381)
                 spec["value"] = [values.get("i589_002", ""), values.get("i589_322", ""), full_name][offset]
-    return questions
+    return managed_translation.pdf_values(case, questions)
 
 
 def render_pdf(case):

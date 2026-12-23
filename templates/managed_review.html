@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="managed-heading"><div><h1 class="h3">I-589 · Review answers</h1><p class="text-secondary">{{ case.client.full_name }} · Edition {{ edition }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('case_list') }}">Back to cases</a></div>
+{% if translation_enabled %}<div class="alert alert-info d-flex gap-3 align-items-center flex-wrap" id="translation-status" role="status" data-url="{{ url_for('managed_form_translate', case_id=case.id) }}"><span>Checking English translations...</span><button class="btn btn-outline-primary btn-sm" type="button" hidden>Retry translation</button></div>{% endif %}
 <div class="managed-review">
   <form method="post">
     {% if answer_error %}<div class="alert alert-danger" role="alert">{{ answer_error.en }}</div>{% endif %}
@@ -8,7 +9,7 @@
     {% for group in questions|groupby('page') %}
     <details class="managed-section" {% if loop.first %}open{% endif %}>
       <summary>{{ group.list[0].section_en }} <span class="text-secondary">· PDF page {{ group.grouper }}</span></summary>
-      <div class="managed-review-answers">{% for question in group.list %}{% include '_managed_answer.html' %}{% endfor %}</div>
+      <div class="managed-review-answers">{% for question in group.list %}{% if question.original_value is defined %}{% include '_managed_translation_answer.html' %}{% else %}{% include '_managed_answer.html' %}{% endif %}{% endfor %}</div>
     </details>
     {% endfor %}
     <div class="managed-actions">
@@ -26,4 +27,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=fast-preview"><script src="{{ url_for('static', filename='managed_review.js') }}?v=1"></script>{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=translations"><script src="{{ url_for('static', filename='managed_review.js') }}?v=2"></script>{% if translation_enabled %}<script src="{{ url_for('static', filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}

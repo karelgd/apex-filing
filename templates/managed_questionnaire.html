@@ -8,6 +8,7 @@
       <div class="d-flex justify-content-between mb-2"><strong {{ bilingual('Your progress', 'Su progreso') }}>Your progress</strong><strong>{{ percent }}%</strong></div>
       <progress class="managed-client-progress" value="{{ percent }}" max="100" aria-label="{{ percent }}%">{{ percent }}%</progress>
       <p class="small text-secondary mt-2 mb-2">{{ answered }} / {{ all_questions|length }} <span {{ bilingual('answered', 'respondidas') }}>answered</span></p>
+      {% if translation_enabled %}<p class="small mb-2"><a href="{{ url_for('questionnaire', case_id=case.id, translation_consent=1) }}" {{ bilingual('Translation preferences', 'Preferencias de traducción') }}>Translation preferences</a></p>{% endif %}
       {% if first_missing != 'complete' %}<a class="managed-resume-link" href="{{ url_for('questionnaire', case_id=case.id, q=first_missing) }}" {{ bilingual('Continue unanswered questions', 'Continuar preguntas sin responder') }}>Continue unanswered questions</a>{% endif %}
     </div>
     <nav class="managed-question-nav" aria-label="Questions">

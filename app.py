@@ -6748,6 +6748,19 @@ def register_routes(app, csrf):
             preparers=AgencyPreparer.query.filter_by(agency_id=case.agency_id).order_by(AgencyPreparer.full_name).all(),
         )
 
+    @app.route("/cases/<int:case_id>/review/translate", methods=["POST"])
+    @role_required("apex", "agency")
+    def managed_form_translate(case_id):
+        if not can_use_form_filler_for_current_user():
+            abort(403)
+        case = query_case_for_role(case_id)
+        if not managed_forms.is_managed(case.case_type):
+            abort(404)
+        from managed_translation import translate
+        response = jsonify(translate(case, retry=request.form.get("retry") == "1"))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.route("/cases/<int:case_id>/review/filled.pdf")
     @role_required("apex", "agency")
     def managed_form_preview(case_id):

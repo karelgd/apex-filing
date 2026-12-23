@@ -15,10 +15,11 @@ MAX_ENTRIES = 8
 
 def preview_pdf(case):
     from managed_forms import ASSETS, render_pdf
+    from managed_translation import revision
 
     revision = (case.agency_id, case.id, case.client_id, case.case_type,
                 case.client.full_name, case.client.a_number,
-                sorted((answer.question_id, answer.answer_text or "") for answer in case.answers),
+                sorted((answer.question_id, answer.answer_text or "") for answer in case.answers), revision(case),
                 [(ASSETS / name).stat().st_mtime_ns for name in ("i589-20260728.pdf", "i589-20260728.json")])
     key = sha256(json.dumps(revision, ensure_ascii=True).encode()).hexdigest()
     state = current_app.extensions.setdefault("managed_preview", {
