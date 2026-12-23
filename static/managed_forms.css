@@ -1,0 +1,17 @@
+.managed-heading { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+.managed-sections { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid #ccd4dd; padding-bottom: 16px; }
+.managed-sections a { padding: 6px 10px; border-radius: 4px; color: #344454; text-decoration: none; }
+.managed-sections a.active { background: #dbeee9; color: #155e4e; font-weight: 700; }
+.managed-answer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.managed-answer { min-width: 0; margin-bottom: 20px; }
+.managed-answer label { overflow-wrap: anywhere; font-weight: 600; }
+.managed-actions { display: flex; gap: 10px; flex-wrap: wrap; padding: 18px 0; background: white; position: sticky; bottom: 0; z-index: 2; }
+.managed-review { display: grid; grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.15fr); gap: 24px; }
+.managed-section { border-bottom: 1px solid #ccd4dd; }
+.managed-section > summary { cursor: pointer; padding: 16px 0; font-weight: 700; }
+.managed-review-answers { padding-top: 12px; }
+.managed-preview { position: sticky; top: 16px; height: calc(100vh - 40px); }
+.managed-page-scroll { height: calc(100% - 50px); overflow: auto; border: 1px solid #ccd4dd; background: white; }
+.managed-page-scroll img { display: block; width: 100%; height: auto; }
+@media (max-width: 900px) { .managed-review { grid-template-columns: 1fr; } .managed-preview { position: static; height: 70vh; } }
+@media (max-width: 600px) { .managed-answer-grid { grid-template-columns: 1fr; } }

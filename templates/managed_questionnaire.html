@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="managed-heading"><div><h1 class="h3">I-589 Questionnaire</h1><p class="text-secondary">Edition {{ edition }} · {{ questions[0].section }}</p></div><span>{{ case.progress_percentage }}% answered</span></div>
+<nav class="managed-sections" aria-label="Questionnaire sections">
+  {% for number in pages %}<a class="{{ 'active' if number == page else '' }}" href="{{ url_for('questionnaire', case_id=case.id, section=number) }}">{{ (all_questions|selectattr('page','equalto',number)|first).section }}</a>{% endfor %}
+</nav>
+<form method="post" class="managed-client-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="managed-answer-grid">{% for question in questions %}{% include '_managed_answer.html' %}{% endfor %}</div>
+  <div class="managed-actions">
+    {% if page != pages[0] %}<button class="btn btn-outline-secondary" name="action" value="back">Back</button>{% endif %}
+    {% if page != pages[-1] %}<button class="btn btn-primary" name="action" value="next">Save and continue</button>{% else %}<button class="btn btn-primary" name="action" value="submit">Send for review</button>{% endif %}
+    <button class="btn btn-outline-secondary" name="action" value="exit">Save and exit</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}">{% endblock %}

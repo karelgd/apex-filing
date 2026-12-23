@@ -87,7 +87,7 @@
           <a class="tool-link {{ 'active' if request.endpoint in ['client_list', 'client_create', 'client_edit'] else '' }}" href="{{ url_for('client_list') }}">{{ sidebar_item('users-round', 'Clients') }}</a>
           <a class="tool-link {{ 'active' if request.endpoint in ['case_list', 'case_create', 'case_edit', 'case_review', 'generated_documents'] else '' }}" href="{{ url_for('case_list') }}">{{ sidebar_item('folders', 'Cases') }}</a>
           <span class="sidebar-label mt-4">Subscriptions</span>
-          <a class="tool-link {{ 'active' if request.endpoint in ['apex_form_filler_admin', 'apex_form_template_new', 'apex_form_builder'] else '' }}" href="{{ url_for('apex_form_filler_admin') }}">{{ sidebar_item('clipboard-list', 'Form Filler Admin') }}</a>
+          <a class="tool-link {{ 'active' if request.endpoint == 'apex_form_filler_admin' else '' }}" href="{{ url_for('apex_form_filler_admin') }}">{{ sidebar_item('clipboard-list', 'Form Library') }}</a>
           {% else %}
           <span class="sidebar-label">Agency tools</span>
           <a class="tool-link {{ 'active' if request.endpoint == 'agency_dashboard' else '' }}" href="{{ url_for('agency_dashboard') }}">{{ sidebar_item('layout-dashboard', 'Dashboard') }}</a>

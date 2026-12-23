@@ -1,0 +1,13 @@
+<div class="managed-answer">
+  <label class="form-label" for="answer-{{ question.id }}">{{ question.prompt }}</label>
+  {% if question.kind == 'select' %}
+    <select class="form-select" id="answer-{{ question.id }}" name="question_{{ question.id }}">
+      <option value="">Not answered</option>
+      {% for choice in question.choices %}<option value="{{ choice.label }}" {% if question.value == choice.label %}selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+  {% elif question.kind == 'textarea' %}
+    <textarea class="form-control" id="answer-{{ question.id }}" name="question_{{ question.id }}" rows="5" maxlength="30000">{{ question.value }}</textarea>
+  {% else %}
+    <input class="form-control" id="answer-{{ question.id }}" name="question_{{ question.id }}" value="{{ question.value }}" maxlength="30000">
+  {% endif %}
+</div>

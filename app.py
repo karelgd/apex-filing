@@ -3391,7 +3391,11 @@ def available_form_templates(active_only=True):
     query = FormTemplate.query.order_by(FormTemplate.code)
     if active_only:
         query = query.filter_by(is_active=True)
-    return query.all()
+    templates = query.all()
+    from managed_forms import CODE
+    if any(template.code == CODE for template in templates):
+        templates = [template for template in templates if normalized_form_code(template.code) != "I589"]
+    return templates
 
 
 def normalized_form_code(value):
@@ -3762,6 +3766,12 @@ def agency_can_create_case_type(agency, case_type):
 
 
 def register_routes(app, csrf):
+    import managed_forms
+
+    @app.before_request
+    def managed_form_library_guard():
+        if request.endpoint and request.endpoint.startswith("apex_form_") and request.endpoint != "apex_form_filler_admin":
+            abort(410, description="Form editions are now maintained through reviewed code releases.")
     from client_tags import apply_client_tags, client_tag_form_options, find_or_create_client_tag
     from agreements import Agreement, register_agreements
     from employee_payments import register_employee_payments
@@ -4198,22 +4208,7 @@ def register_routes(app, csrf):
     @app.route("/apex/subscriptions/form-filler")
     @role_required("apex")
     def apex_form_filler_admin():
-        status = request.args.get("status", "active")
-        if status not in {"active", "inactive"}:
-            status = "active"
-        search = request.args.get("q", "").strip()
-        templates = FormTemplate.query.filter_by(is_active=(status == "active")).order_by(FormTemplate.code).all()
-        if search:
-            lowered = search.lower()
-            templates = [template for template in templates if template_matches_search(template, lowered)]
-        return render_template(
-            "apex_form_filler_admin.html",
-            templates=templates,
-            status=status,
-            search=search,
-            active_count=FormTemplate.query.filter_by(is_active=True).count(),
-            inactive_count=FormTemplate.query.filter_by(is_active=False).count(),
-        )
+        return render_template("managed_catalogue.html", templates=available_form_templates(active_only=False))
 
     @app.route("/apex/subscriptions/form-filler/new", methods=["GET", "POST"])
     @role_required("apex")
@@ -6713,6 +6708,8 @@ def register_routes(app, csrf):
         if not can_use_form_filler_for_current_user():
             abort(403)
         case = query_case_for_role(case_id)
+        if managed_forms.is_managed(case.case_type):
+            return managed_forms.review(case)
         questions = CaseQuestion.query.filter_by(case_type=case.case_type).order_by(CaseQuestion.sort_order).all()
         answers = {answer.question_id: answer for answer in case.answers}
         template = form_template_for_case_type(case.case_type)
@@ -6750,6 +6747,35 @@ def register_routes(app, csrf):
             translators=AgencyTranslator.query.filter_by(agency_id=case.agency_id).order_by(AgencyTranslator.full_name).all(),
             preparers=AgencyPreparer.query.filter_by(agency_id=case.agency_id).order_by(AgencyPreparer.full_name).all(),
         )
+
+    @app.route("/cases/<int:case_id>/review/filled.pdf")
+    @role_required("apex", "agency")
+    def managed_form_preview(case_id):
+        if not can_use_form_filler_for_current_user():
+            abort(403)
+        case = query_case_for_role(case_id)
+        if not managed_forms.is_managed(case.case_type):
+            abort(404)
+        response = send_file(BytesIO(managed_forms.render_pdf(case)), mimetype="application/pdf", download_name="I-589-preview.pdf")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.route("/cases/<int:case_id>/review/filled-page/<int:page_number>.png")
+    @role_required("apex", "agency")
+    def managed_form_page(case_id, page_number):
+        if not can_use_form_filler_for_current_user():
+            abort(403)
+        case = query_case_for_role(case_id)
+        if not managed_forms.is_managed(case.case_type):
+            abort(404)
+        import fitz
+        with fitz.open(stream=managed_forms.render_pdf(case), filetype="pdf") as document:
+            if page_number < 1 or page_number > len(document):
+                abort(404)
+            data = document[page_number-1].get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).tobytes("png")
+        response = send_file(BytesIO(data), mimetype="image/png")
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.route("/cases/<int:case_id>/review/pdf-page/<int:page_number>.png")
     @role_required("apex", "agency")
@@ -6793,6 +6819,8 @@ def register_routes(app, csrf):
         if not can_use_form_filler(case.agency):
             flash("This feature is not included in your current membership.", "warning")
             return redirect(url_for("case_review", case_id=case.id))
+        if managed_forms.is_managed(case.case_type):
+            return managed_forms.review(case, generate=True)
         questions = CaseQuestion.query.filter_by(case_type=case.case_type).order_by(CaseQuestion.sort_order).all()
         answers = {answer.question_id: answer for answer in case.answers}
         template = form_template_for_case_type(case.case_type)
@@ -7107,6 +7135,8 @@ def register_routes(app, csrf):
     @role_required("client")
     def questionnaire(case_id):
         case = query_case_for_role(case_id)
+        if managed_forms.is_managed(case.case_type):
+            return managed_forms.client_questionnaire(case)
         answers = {answer.question_id: answer for answer in case.answers}
         answers_by_question = {answer.question_id: answer.answer_text or "" for answer in case.answers}
         all_questions = CaseQuestion.query.filter_by(case_type=case.case_type, client_visible=True).order_by(CaseQuestion.sort_order).all()

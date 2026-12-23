@@ -1,0 +1,58 @@
+# Managed Form Editions
+
+I-589 edition 07/28/26 is packaged as `I-589-20260728`. The supplied blank PDF
+and its explicit field catalogue live in `assets/managed_forms/`. The catalogue
+is built during development, reviewed and checked in. No field detection runs
+when a case is created, reviewed or generated.
+
+The Apex Form Library is read-only. Former upload/builder endpoints return 410.
+Other existing form editions continue through their existing questionnaire flow.
+The managed edition is selected during CRM case creation. It supports client
+section-based saving, agency review, rendered filled-page preview, editing and
+download. Preview responses are private and uncached. Generation is restricted
+by existing case access and Form Filler download permissions.
+
+Installation is additive: it does not relabel, delete or migrate existing cases,
+answers, uploaded source PDFs or generated documents. New CRM assignments prefer
+the managed edition over the legacy I-589. Existing I-589 cases retain their
+original questionnaire and mappings. Do not rename catalogue keys once deployed.
+
+All source widgets are accounted for by either a question or an exclusion.
+Barcodes are preserved. Signature widgets and interview/hearing fields stay
+blank; generating a PDF is not signing or filing an application. Agency preparer
+fields are not sent to the client. Long answers are retained in referenced
+continuation sheets rather than truncated. The generated PDF remains fillable.
+
+## Deployment
+
+```bash
+cd ~/apex-filing
+git pull --ff-only
+~/.virtualenvs/apex-filing/bin/python tools/install_managed_forms.py
+```
+
+Then reload the Apex web application. No schema migration is required. Run the
+installer again safely to restore the managed catalogue without deleting answers.
+Keep database backups as part of the normal deployment procedure.
+
+## Future editions
+
+USCIS publishes official PDFs and edition announcements at:
+- https://www.uscis.gov/i-589
+- https://www.uscis.gov/forms/forms-updates
+- https://developer.uscis.gov/get-started/introduction
+
+No supported public form-question/mapping API was established during this work.
+The developer portal has a separate API onboarding process; do not assume it
+provides downloadable form mappings. An edition notification can prompt a new
+reviewed code release. Never automatically replace a live PDF solely because its
+download URL changed: names, options, signatures and answer placement must be
+verified and old cases must remain reproducible.
+
+## Verification
+
+`tests/test_managed_forms.py` covers field coverage, repeatable installation,
+CRM assignment, legacy-answer preservation, client saving, agency edits,
+canonical PDF values, checkbox state, continuations, private preview, access
+isolation, CSRF, and removal of builder endpoints. Browser fixtures use fictional
+data only. The local preview helper is not part of the production release.

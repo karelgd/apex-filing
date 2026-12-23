@@ -1,0 +1,160 @@
+import tempfile
+import unittest
+from io import BytesIO
+from pathlib import Path
+
+from pypdf import PdfReader
+
+import test_client_tags as fixtures
+from models import Case, CaseAnswer, CaseQuestion, Client, CrmCase, SubscriptionTool, db
+from managed_forms import ASSETS, CODE, catalogue, install, render_pdf
+
+
+class ManagedFormsTest(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.ClientTagsTest()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.app = self.fixture.app
+        self.web = self.fixture.web
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.app.config['UPLOAD_FOLDER'] = self.folder.name
+        with self.app.app_context():
+            install()
+            client = db.session.get(Client, 1)
+            client.set_password('client-test')
+            client.agency.subscriptions.append(SubscriptionTool(name='Form Filler'))
+            db.session.add(Case(id=20, agency_id=1, client_id=1, case_type=CODE))
+            db.session.commit()
+
+    def question(self, fragment):
+        spec = next(q for q in catalogue()['questions'] if any(fragment in name for name in q['fields']))
+        return CaseQuestion.query.filter_by(case_type=CODE, field_key=spec['key']).one(), spec
+
+    def test_catalogue_coverage_and_install_is_repeatable(self):
+        with self.app.app_context():
+            before = [(q.id, q.field_key) for q in CaseQuestion.query.filter_by(case_type=CODE)]
+            install()
+            self.assertEqual(before, [(q.id, q.field_key) for q in CaseQuestion.query.filter_by(case_type=CODE)])
+        import fitz
+        source = fitz.open(ASSETS / 'i589-20260728.pdf')
+        names = {w.field_name for p in source for w in p.widgets()}
+        used = [field for spec in catalogue()['questions'] for field in spec['fields']]
+        self.assertEqual(len(used), len(set(used)))
+        self.assertEqual(names, set(used) | set(catalogue()['excluded_fields']))
+
+    def test_client_save_review_edit_generate_and_canonical_pdf(self):
+        client_web = self.app.test_client()
+        self.assertEqual(client_web.post('/login/client', data={'username':'legacy', 'password':'client-test'}).status_code,302)
+        with self.app.app_context():
+            q, spec = self.question('PtAILine5_FirstName')
+            key = f'question_{q.id}'
+        response = client_web.post('/client/cases/20/questionnaire?section=1', data={key:'ANA', 'action':'exit'})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(self.web.get('/cases/20/review').status_code,200)
+        self.assertEqual(self.web.post('/cases/20/review',data={key:'ANABEL'}).status_code,302)
+        generated = self.web.post('/cases/20/generate',data={key:'ANABEL'})
+        self.assertEqual(generated.status_code,200)
+        pdf = PdfReader(BytesIO(generated.data))
+        self.assertEqual(len(pdf.pages),12)
+        self.assertEqual(pdf.get_fields()[spec['fields'][0]]['/V'],'ANABEL')
+        self.assertNotIn('/XFA',pdf.trailer['/Root']['/AcroForm'])
+        self.assertEqual(len(list(Path(self.folder.name).rglob('*.pdf'))),1)
+        preview = self.web.get('/cases/20/review/filled.pdf')
+        self.assertEqual(preview.status_code,200)
+        self.assertIn('no-store',preview.headers['Cache-Control'])
+        self.assertIn(client_web.get('/cases/20/review/filled.pdf').status_code,(302,403))
+        image = self.web.get('/cases/20/review/filled-page/1.png')
+        self.assertEqual(image.status_code, 200)
+        self.assertTrue(image.data.startswith(b'\x89PNG'))
+        self.assertEqual(self.web.get('/cases/20/review/filled-page/99.png').status_code,404)
+
+    def test_choices_and_long_answers_are_preserved(self):
+        with self.app.app_context():
+            case=db.session.get(Case,20)
+            q,spec=self.question('PartALine9Sex')
+            choice=spec['choices'][0]
+            db.session.add(CaseAnswer(case_id=20,question_id=q.id,answer_text=choice['label']))
+            narrative=next(s for s in catalogue()['questions'] if s['kind']=='textarea')
+            text='Complete factual narrative. '*100
+            nq=CaseQuestion.query.filter_by(case_type=CODE,field_key=narrative['key']).one()
+            db.session.add(CaseAnswer(case_id=20,question_id=nq.id,answer_text=text))
+            db.session.commit()
+            pdf=PdfReader(BytesIO(render_pdf(case)))
+            self.assertNotEqual(str(pdf.get_fields()[choice['field']]['/V']),'/Off')
+            self.assertGreater(len(pdf.pages),12)
+            self.assertIn('Complete factual narrative.',pdf.pages[12].extract_text())
+            for field in catalogue()['excluded_fields']:
+                if 'BarCode' not in field:
+                    self.assertIn(pdf.get_fields().get(field,{}).get('/V'), (None, '', '/Off'))
+        self.assertEqual(self.web.post('/cases/20/review',data={f'question_{q.id}':'Invalid option'}).status_code,400)
+
+    def test_crm_assignment_legacy_preservation_and_access(self):
+        from app import available_form_templates, sync_crm_case_questionnaire
+        with self.app.app_context():
+            legacy=CaseQuestion(case_type='I-589',field_key='legacy-test',prompt='Legacy question')
+            db.session.add(legacy)
+            db.session.flush()
+            old=Case(id=21,agency_id=1,client_id=1,case_type='I-589')
+            db.session.add(old)
+            db.session.add(CaseAnswer(case_id=21,question_id=legacy.id,answer_text='Original answer'))
+            crm=CrmCase(id=30,agency_id=1,client_id=1,title='Asylum')
+            db.session.add(crm)
+            db.session.commit()
+        with self.web.session_transaction() as session:
+            login_id=session['_user_id']
+        with self.app.test_request_context('/test',method='POST',data={'form_codes':CODE}):
+            from flask_login import login_user
+            from models import AgencyUser
+            login_user(db.session.get(AgencyUser,1))
+            crm=db.session.get(CrmCase,30)
+            sync_crm_case_questionnaire(crm)
+            db.session.commit()
+            self.assertEqual(crm.form_filler_case.case_type,CODE)
+            install()
+            self.assertEqual(db.session.get(Case,21).answers[0].answer_text,'Original answer')
+            self.assertIn(CODE,[template.code for template in available_form_templates()])
+        self.assertEqual(self.web.get('/apex/subscriptions/form-filler/new').status_code,410)
+        self.web.post('/login/agency',data={'username':'owner2','password':'test-password'})
+        self.assertIn(self.web.get('/cases/20/review').status_code,(403,404))
+        self.assertIn(self.web.get('/cases/20/review/filled-page/1.png').status_code,(403,404))
+        with self.web.session_transaction() as session:
+            session['_user_id']=login_id
+        with unittest.mock.patch.dict(self.app.config,WTF_CSRF_ENABLED=True):
+            self.assertEqual(self.web.post('/cases/20/review',data={}).status_code,400)
+
+    def test_every_mapped_field_retains_value_and_appearance(self):
+        with self.app.app_context():
+            expected={}
+            for index,spec in enumerate(catalogue()['questions']):
+                q=CaseQuestion.query.filter_by(case_type=CODE,field_key=spec['key']).one()
+                value=spec['choices'][0]['label'] if spec['choices'] else f'TEST{index:03}'
+                db.session.add(CaseAnswer(case_id=20,question_id=q.id,answer_text=value))
+                if not spec['choices']:
+                    expected.update({field:value for field in spec['fields']})
+            db.session.commit()
+            data=render_pdf(db.session.get(Case,20))
+            pdf=PdfReader(BytesIO(data))
+            continuation_text=' '.join(page.extract_text() for page in pdf.pages[12:])
+            for name,value in expected.items():
+                actual=pdf.get_fields()[name]['/V']
+                if actual.startswith('['):
+                    self.assertIn(value,continuation_text)
+                else:
+                    self.assertEqual(actual,value,name)
+            import fitz
+            rendered=fitz.open(stream=data,filetype='pdf')
+            for page in rendered:
+                for widget in page.widgets():
+                    if widget.field_name in expected:
+                        self.assertEqual(widget.field_value,pdf.get_fields()[widget.field_name]['/V'])
+            for page in pdf.pages:
+                for annotation in page.get('/Annots',[]):
+                    widget=annotation.get_object()
+                    if widget.get('/T') in expected:
+                        self.assertIn('/N',widget.get('/AP',{}))
+
+
+if __name__=='__main__':
+    unittest.main()

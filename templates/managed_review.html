@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="managed-heading"><div><h1 class="h3">I-589 · Review answers</h1><p class="text-secondary">{{ case.client.full_name }} · Edition {{ edition }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('case_list') }}">Back to cases</a></div>
+<div class="managed-review">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for group in questions|groupby('page') %}
+    <details class="managed-section" {% if loop.first %}open{% endif %}>
+      <summary>{{ group.list[0].section }} <span class="text-secondary">· PDF page {{ group.grouper }}</span></summary>
+      <div class="managed-review-answers">{% for question in group.list %}{% include '_managed_answer.html' %}{% endfor %}</div>
+    </details>
+    {% endfor %}
+    <div class="managed-actions">
+      <button class="btn btn-primary">Save review edits</button>
+      {% if can_generate_forms_for_current_user() %}<button class="btn btn-success" formaction="{{ url_for('generate_form', case_id=case.id) }}">Save and download PDF</button>{% endif %}
+    </div>
+  </form>
+  <div class="managed-preview">
+    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,13) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
+    <div class="managed-page-scroll"><img id="managed-page-image" src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}"><script>
+  document.getElementById('preview-page').addEventListener('change', (event) => {
+    const image = document.getElementById('managed-page-image');
+    image.src = image.src.replace(/filled-page\/\d+\.png/, `filled-page/${event.target.value}.png`);
+    image.alt = `Filled I-589 page ${event.target.value}`;
+  });
+</script>{% endblock %}
