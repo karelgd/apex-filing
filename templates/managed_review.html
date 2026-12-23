@@ -18,14 +18,12 @@
   </form>
   <div class="managed-preview">
     <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,(page_count|default(12))+1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
-    <div class="managed-page-scroll"><img id="managed-page-image" src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1"></div>
+    <div class="managed-page-scroll" aria-busy="true">
+      <div id="preview-status" class="managed-preview-status" role="status"><span>Loading page 1...</span><button type="button" class="btn btn-outline-secondary btn-sm" id="preview-retry" hidden>Retry</button></div>
+      <img id="managed-page-image" data-page-url="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1" hidden>
+      <noscript><img src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1"></noscript>
+    </div>
   </div>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}"><script>
-  document.getElementById('preview-page').addEventListener('change', (event) => {
-    const image = document.getElementById('managed-page-image');
-    image.src = image.src.replace(/filled-page\/\d+\.png/, `filled-page/${event.target.value}.png`);
-    image.alt = `Filled I-589 page ${event.target.value}`;
-  });
-</script>{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=fast-preview"><script src="{{ url_for('static', filename='managed_review.js') }}?v=1"></script>{% endblock %}

@@ -6756,7 +6756,8 @@ def register_routes(app, csrf):
         case = query_case_for_role(case_id)
         if not managed_forms.is_managed(case.case_type):
             abort(404)
-        response = send_file(BytesIO(managed_forms.render_pdf(case)), mimetype="application/pdf", download_name="I-589-preview.pdf")
+        from managed_preview import preview_pdf
+        response = send_file(BytesIO(preview_pdf(case)), mimetype="application/pdf", download_name="I-589-preview.pdf")
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -6769,7 +6770,8 @@ def register_routes(app, csrf):
         if not managed_forms.is_managed(case.case_type):
             abort(404)
         import fitz
-        with fitz.open(stream=managed_forms.render_pdf(case), filetype="pdf") as document:
+        from managed_preview import preview_pdf
+        with fitz.open(stream=preview_pdf(case), filetype="pdf") as document:
             if page_number < 1 or page_number > len(document):
                 abort(404)
             data = document[page_number-1].get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).tobytes("png")

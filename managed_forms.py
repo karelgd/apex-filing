@@ -430,7 +430,8 @@ def review(case, generate=False):
 
 
 def review_page(case, questions, answer_error=None):
-    page_count = len(PdfReader(BytesIO(render_pdf(case))).pages)
+    from managed_preview import preview_pdf
+    page_count = len(PdfReader(BytesIO(preview_pdf(case))).pages)
     return render_template("managed_review.html", case=case, questions=questions,
                            edition=catalogue()["edition"], answer_error=answer_error, page_count=page_count)
 

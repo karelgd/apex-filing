@@ -1,5 +1,13 @@
 # Managed Form Editions
 
+Agency previews reuse a worker-local PDF for up to five minutes, keyed by agency,
+case, all saved answers (including workflow data), client identity and source
+asset versions. The cache holds at most eight PDFs / 16 MiB; concurrent requests
+for the same draft share generation. Authorization runs before cache access.
+HTTP responses remain no-store. The review tab retains loaded page images in
+memory, preloads the next page, and discards them when leaving; saving review
+edits loads a new tab state and changed answers force a fresh server draft.
+
 Client narrative questions keep their yes/no controls and conditional explanations
 on one page. The shared travel/foreign-status explanation appears when either
 control is yes; ongoing organization participation also depends on the original

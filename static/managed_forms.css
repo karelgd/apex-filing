@@ -13,6 +13,8 @@
 .managed-preview { position: sticky; top: 16px; height: calc(100vh - 40px); }
 .managed-page-scroll { height: calc(100% - 50px); overflow: auto; border: 1px solid #ccd4dd; background: white; }
 .managed-page-scroll img { display: block; width: 100%; height: auto; }
+.managed-page-scroll img[hidden], .managed-preview-status[hidden] { display: none; }
+.managed-preview-status { padding: 32px 20px; display: flex; align-items: center; justify-content: center; gap: 12px; color: #52647a; }
 @media (max-width: 900px) { .managed-review { grid-template-columns: 1fr; } .managed-preview { position: static; height: 70vh; } }
 @media (max-width: 600px) { .managed-answer-grid { grid-template-columns: 1fr; } }
 .managed-client-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; }
