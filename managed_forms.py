@@ -14,6 +14,7 @@ from pypdf.generic import NameObject
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
 from managed_i589_content import PAIRS, RESERVED, SECTIONS, address_title, choice_text, question_text
 from forms import US_STATES, normalize_us_phone
+from managed_i589_workflow import DATA_KEY, MAX_ROWS, Branches, apply_branches, workflow_specs
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -46,8 +47,30 @@ def install():
         question.sort_order = index
         question.client_visible = spec["client"]
         question.required = False
+    workflow_question(create=True)
     db.session.commit()
     return template
+
+
+def workflow_question(create=False):
+    question = CaseQuestion.query.filter_by(case_type=CODE, field_key=DATA_KEY).first()
+    if question is None and create:
+        question = CaseQuestion(case_type=CODE, field_key=DATA_KEY, prompt="Managed questionnaire navigation data",
+                                input_type="textarea", client_visible=False, required=False)
+        db.session.add(question)
+        db.session.flush()
+    return question
+
+
+def workflow_values(case):
+    question = workflow_question()
+    saved = next((a.answer_text for a in case.answers if question and a.question_id == question.id), "")
+    if not saved:
+        return {}
+    data = json.loads(saved)
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        abort(503, description="Questionnaire navigation data needs agency review.")
+    return data
 
 
 def questions_and_answers(case, client=False):
@@ -74,6 +97,8 @@ def questions_and_answers(case, client=False):
             if not item["value"] and saved.get(other.id) == "Yes":
                 item["value"] = "No"
         item["prompt_en"], item["prompt_es"] = question_text(item)
+        if number == 87:
+            item.update(kind="number", minimum=1, maximum=MAX_ROWS)
         if not client and number in {14, 15, 17, 18}:
             item["prompt_en"] = ("Phone area code" if number in {14, 17} else "Phone number without area code") + (" (mailing address)" if number in {17, 18} else "")
         item["section_en"], item["section_es"] = SECTIONS[spec["page"]]
@@ -85,7 +110,7 @@ def questions_and_answers(case, client=False):
     return result
 
 
-def client_steps(questions):
+def client_steps(questions, workflow=None):
     """Group related inputs for presentation only; retain individual answer/PDF keys."""
     address_fields = [
         ("Street address", "Dirección"), ("Apartment / unit (optional)", "Apartamento / unidad (opcional)"),
@@ -125,16 +150,39 @@ def client_steps(questions):
         grouped[components[0]["key"]] = dict(components[0], kind="phone", components=components,
                                              phone_value=value, value="complete" if normalize_us_phone(value) else "")
         consumed.update(c["key"] for c in components)
-    return [grouped[q["key"]] if q["key"] in grouped else q for q in questions
-            if q["key"] not in consumed or q["key"] in grouped]
+    steps = [grouped[q["key"]] if q["key"] in grouped else q for q in questions
+             if q["key"] not in consumed or q["key"] in grouped]
+    if workflow is None:
+        return steps
+    active = apply_branches(steps, questions, workflow)
+    result = []
+    for step in active:
+        if step.get("repeat_name") != "residence":
+            result.append(step)
+        elif step["repeat_column"] == 0:
+            components = [dict(q, label_en=label[0], label_es=label[1], autocomplete="off", state_select=False)
+                          for q, label in zip([q for q in active if q.get("repeat_name") == "residence" and q["repeat_row"] == step["repeat_row"]], history_fields)]
+            en, es = address_title(196 + (step["repeat_row"] - 1) * 6)
+            result.append(dict(step, kind="address", components=components, prompt_en=en, prompt_es=es,
+                               value="complete" if all(q["value"].strip() for q in components) else ""))
+    return result
 
 
-class PhoneAnswerError(ValueError):
-    pass
+class QuestionAnswerError(ValueError):
+    def __init__(self, en, es):
+        self.en, self.es = en, es
+
+
+class PhoneAnswerError(QuestionAnswerError):
+    def __init__(self):
+        super().__init__("Enter a valid U.S. phone number, for example (305) 555-0123.",
+                         "Ingrese un teléfono válido de Estados Unidos, por ejemplo (305) 555-0123.")
 
 
 def save_answers(case, questions):
     submitted = request.form.copy()
+    workflow = workflow_values(case)
+    workflow_changed = False
     for step in questions:
         key = f"phone_{step['id']}"
         if step["kind"] != "phone" or key not in submitted:
@@ -153,24 +201,39 @@ def save_answers(case, questions):
         if key not in submitted:
             continue
         value = submitted[key].strip()
+        if spec["kind"] == "number" and value and (not value.isascii() or not value.isdigit() or len(value) > 3 or not spec["minimum"] <= int(value) <= spec["maximum"]):
+            raise QuestionAnswerError(f"Enter a whole number from {spec['minimum']} to {spec['maximum']}.",
+                                      f"Ingrese un número entero entre {spec['minimum']} y {spec['maximum']}.")
         if len(value) > 30000:
             abort(400, description="An answer exceeds the 30,000-character limit.")
         if spec["choices"] and value and value not in [item["label"] for item in spec["choices"]]:
             abort(400, description="Select a listed answer.")
+        if spec.get("workflow_key"):
+            workflow[spec["workflow_key"]] = value
+            workflow_changed = True
+            continue
         answer = existing.get(spec["id"]) or CaseAnswer(case_id=case.id, question_id=spec["id"])
         answer.answer_text = value
         db.session.add(answer)
         if spec.get("paired_question_id") in existing:
             existing[spec["paired_question_id"]].answer_text = ""
+    if workflow_changed:
+        question = workflow_question(create=True)
+        answer = existing.get(question.id) or CaseAnswer(case_id=case.id, question_id=question.id)
+        answer.answer_text = json.dumps(workflow)
+        db.session.add(answer)
     db.session.flush()
     db.session.expire(case, ["answers"])
-    client_questions = client_steps(questions_and_answers(case, client=True))
+    client_questions = client_steps(questions_and_answers(case, client=True), workflow_values(case))
     case.progress_percentage = round(100 * sum(bool(q["value"]) for q in client_questions) / max(1, len(client_questions)))
 
 
 def client_questionnaire(case):
-    questions = client_steps(questions_and_answers(case, client=True))
-    aliases = {c["key"]: q["key"] for q in questions for c in q.get("components", [q])}
+    flat = questions_and_answers(case, client=True)
+    workflow = workflow_values(case)
+    full_steps = client_steps(flat)
+    questions = client_steps(flat, workflow)
+    aliases = {c["key"]: q["key"] for q in full_steps + questions for c in q.get("components", [q])}
     resume_key = f"managed_resume_{case.id}"
     keys = [q["key"] for q in questions]
     first_missing = next((q["key"] for q in questions if not q["value"].strip()), "complete")
@@ -179,7 +242,12 @@ def client_questionnaire(case):
     if not request.args.get("q") and request.args.get("section", type=int):
         selected = next((q["key"] for q in questions if q["page"] == request.args.get("section", type=int)), "")
     if selected != "complete" and selected not in keys:
-        abort(404)
+        known = {q["key"] for q in full_steps} | {q["key"] for q in workflow_specs(flat, workflow)}
+        if selected not in known and not (selected.startswith("flow_extra_") and selected[5:] in workflow):
+            abort(404)
+        if request.method == "POST":
+            return redirect(url_for("questionnaire", case_id=case.id, q=first_missing))
+        selected = first_missing
     index = keys.index(selected) if selected in keys else len(keys)
     current = questions[index] if index < len(questions) else None
     if request.method == "POST":
@@ -188,45 +256,57 @@ def client_questionnaire(case):
         posted_questions = [q for q in questions if q["page"] == legacy] if legacy else [current] if current else []
         try:
             save_answers(case, posted_questions)
-        except PhoneAnswerError:
+        except QuestionAnswerError as error:
             for step in posted_questions:
                 if step["kind"] == "phone":
                     step["phone_value"] = request.form.get(f"phone_{step['id']}", step["phone_value"])
-            return client_page(case, questions, current, index, first_missing, phone_error=True), 400
+                else:
+                    step["value"] = request.form.get(f"question_{step['id']}", step["value"])
+            return client_page(case, questions, current, index, first_missing,
+                               phone_error=isinstance(error, PhoneAnswerError), answer_error=error), 400
         action = request.form.get("action")
         jump = request.form.get("jump_to") if action == "jump" else None
         jump = aliases.get(jump, jump)
-        if action == "jump" and jump not in keys + ["complete"]:
+        if action == "jump" and jump not in keys + ["complete"] and jump not in {q["key"] for q in full_steps}:
             abort(400)
         if action == "submit":
             case.status = "Ready for Review"
         db.session.commit()
+        refreshed = client_steps(questions_and_answers(case, client=True), workflow_values(case))
+        keys = [q["key"] for q in refreshed]
+        index = keys.index(selected) if selected in keys else len(keys)
         next_key = keys[index+1] if index+1 < len(keys) else "complete"
-        refreshed = client_steps(questions_and_answers(case, client=True))
-        completed = current and next(q for q in refreshed if q["key"] == selected)["value"].strip()
+        completed = current and next((q["value"].strip() for q in refreshed if q["key"] == selected), "")
         session[resume_key] = next_key if completed else selected
         if action in {"exit", "submit"}:
             flash("Your answers have been saved." if action == "exit" else "Your answers were sent for agency review.", "success")
             return redirect(url_for("client_dashboard"))
-        target = jump if action == "jump" else keys[max(0, index-1)] if action == "back" else next_key
+        target = jump if action == "jump" and jump in keys + ["complete"] else keys[max(0, index-1)] if action == "back" else next_key
         session[resume_key] = target
         return redirect(url_for("questionnaire", case_id=case.id, q=target))
     return client_page(case, questions, current, index, first_missing)
 
 
-def client_page(case, questions, current, index, first_missing, phone_error=False):
+def client_page(case, questions, current, index, first_missing, phone_error=False, answer_error=None):
     answered = sum(bool(q["value"].strip()) for q in questions)
     percent = round(answered * 100 / max(1, len(questions)), 1)
     return render_template("managed_questionnaire.html", case=case, current_question=current,
                            all_questions=questions, current_index=index+1, first_missing=first_missing,
                            answered=answered, percent=percent, states=US_STATES, phone_error=phone_error,
-                           edition=catalogue()["edition"])
+                           answer_error=answer_error, edition=catalogue()["edition"])
 
 
 def review(case, generate=False):
-    questions = questions_and_answers(case)
+    flat = questions_and_answers(case)
+    questions = apply_branches(flat, flat, workflow_values(case))
     if request.method == "POST":
-        save_answers(case, questions)
+        try:
+            save_answers(case, questions)
+        except QuestionAnswerError as error:
+            db.session.rollback()
+            for spec in questions:
+                spec["value"] = request.form.get(f"question_{spec['id']}", spec["value"])
+            return review_page(case, questions, answer_error=error), 400
         if generate:
             data = render_pdf(case)
             folder = Path(current_app.config["UPLOAD_FOLDER"]) / "cases" / str(case.id) / "generated"
@@ -243,7 +323,36 @@ def review(case, generate=False):
         db.session.commit()
         flash("Review edits saved.", "success")
         return redirect(url_for("case_review", case_id=case.id))
-    return render_template("managed_review.html", case=case, questions=questions, edition=catalogue()["edition"])
+    return review_page(case, questions)
+
+
+def review_page(case, questions, answer_error=None):
+    page_count = len(PdfReader(BytesIO(render_pdf(case))).pages)
+    return render_template("managed_review.html", case=case, questions=questions,
+                           edition=catalogue()["edition"], answer_error=answer_error, page_count=page_count)
+
+
+def pdf_questions(case):
+    questions = questions_and_answers(case)
+    data = workflow_values(case)
+    branches = Branches(questions, data)
+    values = {q["key"]: q["value"] for q in questions}
+    full_name = values.get("i589_313") or " ".join(values.get(f"i589_{n:03}", "") for n in (6, 7, 5)).strip() or case.client.full_name
+    for spec in questions:
+        number = int(spec["key"].split("_")[1])
+        if not branches.active(spec):
+            spec["value"] = ""
+        if number == 58:
+            spec["value"] = ("No" if branches.married() else "Yes") if branches.answer(25) else ""
+        if number == 87 and branches.answer(86).startswith("I do not have any children"):
+            spec["value"] = "0"
+        if 334 <= number <= 336 or 381 <= number <= 383:
+            enabled = branches.children() and branches.count("children") > 4 if number < 381 else any(
+                q["value"] and branches.active(q) for q in questions if q["key"] in {"i589_384", "i589_385", "i589_386"})
+            if enabled:
+                offset = number - (334 if number < 381 else 381)
+                spec["value"] = [values.get("i589_002", ""), values.get("i589_322", ""), full_name][offset]
+    return questions
 
 
 def render_pdf(case):
@@ -260,7 +369,7 @@ def render_pdf(case):
         if int(spec["key"].split("_")[1]) in RESERVED:
             values.update({name: "" for name in spec["fields"]})
     continuation = []
-    for spec in questions_and_answers(case):
+    for spec in pdf_questions(case):
         value = spec["value"]
         if spec["choices"]:
             for choice in spec["choices"]:
@@ -279,6 +388,11 @@ def render_pdf(case):
                 value = f"[{len(continuation)}]"
             for name in spec["fields"]:
                 values[name] = value
+    flat = questions_and_answers(case)
+    data = workflow_values(case)
+    branches = Branches(flat, data)
+    continuation.extend((spec, spec["value"]) for spec in workflow_specs(flat, data)
+                        if spec.get("repeat_name") and branches.active(spec) and spec["value"].strip())
     missing = set(values) - set(fields)
     if missing:
         raise ValueError(f"Managed PDF fields missing: {sorted(missing)}")

@@ -10,6 +10,8 @@
     </select>
   {% elif question.kind == 'textarea' %}
     <textarea class="form-control" id="answer-{{ question.id }}" name="question_{{ question.id }}" rows="5" maxlength="30000">{{ question.value }}</textarea>
+  {% elif question.kind == 'number' %}
+    <input type="number" class="form-control" id="answer-{{ question.id }}" name="question_{{ question.id }}" value="{{ question.value }}" min="{{ question.minimum }}" max="{{ question.maximum }}" step="1" inputmode="numeric">
   {% else %}
     <input class="form-control" id="answer-{{ question.id }}" name="question_{{ question.id }}" value="{{ question.value }}" maxlength="30000">
   {% endif %}

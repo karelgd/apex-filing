@@ -81,6 +81,9 @@ class ManagedFormsTest(unittest.TestCase):
             text='Complete factual narrative. '*100
             nq=CaseQuestion.query.filter_by(case_type=CODE,field_key=narrative['key']).one()
             db.session.add(CaseAnswer(case_id=20,question_id=nq.id,answer_text=text))
+            parent=CaseQuestion.query.filter_by(case_type=CODE,field_key='i589_288').one()
+            parent_spec=next(s for s in catalogue()['questions'] if s['key']=='i589_288')
+            db.session.add(CaseAnswer(case_id=20,question_id=parent.id,answer_text=next(c['label'] for c in parent_spec['choices'] if c['label'].startswith('Yes'))))
             db.session.commit()
             pdf=PdfReader(BytesIO(render_pdf(case)))
             self.assertNotEqual(str(pdf.get_fields()[choice['field']]['/V']),'/Off')
@@ -135,6 +138,9 @@ class ManagedFormsTest(unittest.TestCase):
                 if not spec['choices'] and int(spec['key'].split('_')[1]) not in range(52,58):
                     expected.update({field:value for field in spec['fields']})
             db.session.commit()
+            from managed_forms import pdf_questions
+            expected = {field: spec['value'] for spec in pdf_questions(db.session.get(Case,20))
+                        if not spec['choices'] for field in spec['fields']}
             data=render_pdf(db.session.get(Case,20))
             pdf=PdfReader(BytesIO(data))
             continuation_text=' '.join(page.extract_text() for page in pdf.pages[12:])
@@ -245,6 +251,9 @@ class ManagedFormsTest(unittest.TestCase):
         page = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
         self.assertIsNotNone(page.select_one('.managed-address'))
         self.assertEqual(page.select_one('.managed-address input')['value'], values[0])
+        with client.session_transaction() as saved:
+            saved['managed_resume_20'] = 'i589_022'
+        client.post('/client/cases/20/questionnaire?q=flow_mailing', data={'question_flow_mailing': 'Yes', 'action': 'exit'})
         with client.session_transaction() as saved:
             saved['managed_resume_20'] = 'i589_022'
         page = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')

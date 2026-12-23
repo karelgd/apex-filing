@@ -3,10 +3,11 @@
 <div class="managed-heading"><div><h1 class="h3">I-589 · Review answers</h1><p class="text-secondary">{{ case.client.full_name }} · Edition {{ edition }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('case_list') }}">Back to cases</a></div>
 <div class="managed-review">
   <form method="post">
+    {% if answer_error %}<div class="alert alert-danger" role="alert">{{ answer_error.en }}</div>{% endif %}
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for group in questions|groupby('page') %}
     <details class="managed-section" {% if loop.first %}open{% endif %}>
-      <summary>{{ group.list[0].section }} <span class="text-secondary">· PDF page {{ group.grouper }}</span></summary>
+      <summary>{{ group.list[0].section_en }} <span class="text-secondary">· PDF page {{ group.grouper }}</span></summary>
       <div class="managed-review-answers">{% for question in group.list %}{% include '_managed_answer.html' %}{% endfor %}</div>
     </details>
     {% endfor %}
@@ -16,7 +17,7 @@
     </div>
   </form>
   <div class="managed-preview">
-    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,13) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
+    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,page_count+1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
     <div class="managed-page-scroll"><img id="managed-page-image" src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1"></div>
   </div>
 </div>

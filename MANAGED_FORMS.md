@@ -49,6 +49,25 @@ number separately in the original answer records. Existing split values and old
 component links remain supported. Invalid phone input is shown with a bilingual
 inline error without overwriting saved answers.
 
+`managed_i589_workflow.py` controls conditional follow-ups and repeated rows.
+Marital status, child count/location, mailing address, U.S. entry count,
+residence/school/job/sibling counts, deceased relatives, yes/no explanations,
+family assistance, preparer details and optional additional information determine
+which questions are presented. Progress and save/resume use the active steps.
+The redundant unmarried checkbox and repeated supplement identity headers are
+derived automatically. Navigation counts are whole numbers up to 100; invalid
+counts are rejected explicitly, never silently truncated on submission.
+
+Helper answers and overflow rows use a private JSON `CaseAnswer` attached to
+`i589_workflow`. Installation adds this question without a schema change. No
+existing answer IDs or PDF field names change. Old cases infer used rows until
+the corresponding new helper is answered. Inapplicable saved answers remain
+dormant so they can be restored if a parent answer changes back, but they are
+excluded from agency review and PDF output while inapplicable. Extra children,
+entries, addresses, schools, jobs, siblings and helpers are included on labeled
+continuation pages after the PDF's built-in rows run out. The first six children
+and first three entries keep their existing official PDF mappings.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

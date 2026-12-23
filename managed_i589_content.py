@@ -44,6 +44,7 @@ DIRECT = {
     50: ("Are you fluent in English?", "¿Habla inglés con fluidez?"),
     51: ("What other languages do you speak fluently?", "¿Qué otros idiomas habla con fluidez?"),
     58: ("Are you unmarried?", "¿Actualmente no está casado/a?"),
+    66: ("What other names has your spouse used, including maiden names and aliases?", "¿Qué otros nombres ha usado su cónyuge, incluidos apellidos de soltera y alias?"),
     86: ("Do you have any children, regardless of age, location or marital status?", "¿Tiene hijos, independientemente de su edad, ubicación o estado civil?"),
     87: ("How many children do you have in total?", "¿Cuántos hijos tiene en total?"),
     313: ("What is your full name?", "¿Cuál es su nombre completo?"),

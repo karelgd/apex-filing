@@ -31,6 +31,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="jump_to" id="managed-jump-target">
       {% if current_question %}
+        {% if answer_error and not phone_error %}<div class="alert alert-danger" role="alert" {{ bilingual(answer_error.en, answer_error.es) }}>{{ answer_error.en }}</div>{% endif %}
         <p class="text-secondary"><span {{ bilingual('Question', 'Pregunta') }}>Question</span> {{ current_index }} <span {{ bilingual('of', 'de') }}>of</span> {{ all_questions|length }}</p>
         {% if current_question.kind == 'address' %}
           {% include '_managed_address.html' %}
