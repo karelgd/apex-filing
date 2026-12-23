@@ -1,10 +1,12 @@
 """Edition-pinned questionnaires. No runtime field detection or name guessing."""
 import json
 import uuid
+from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
@@ -82,12 +84,14 @@ def questions_and_answers(case, client=False):
         number = int(spec["key"].split("_")[1])
         if number in RESERVED or number in PAIRS.values():
             continue
-        if client and (not spec["client"] or 315 <= number <= 320):
+        if client and (not spec["client"] or 315 <= number <= 320 or number == 322):
             continue
         q = records.get(spec["key"])
         if q is None:
             abort(503, description="This managed edition has not been installed.")
         item = dict(spec, id=q.id, value=saved.get(q.id, ""))
+        if number == 320:
+            item["value"] = next(choice["label"] for choice in spec["choices"] if choice["label"].startswith("Yes"))
         if number in PAIRS:
             sibling = next(s for s in catalogue()["questions"] if s["key"] == f"i589_{PAIRS[number]:03}")
             item["fields"] = spec["fields"] + sibling["fields"]
@@ -389,7 +393,7 @@ def client_page(case, questions, current, index, first_missing, phone_error=Fals
 
 def review(case, generate=False):
     flat = questions_and_answers(case)
-    questions = apply_branches(flat, flat, workflow_values(case))
+    questions = [q for q in apply_branches(flat, flat, workflow_values(case)) if q["key"] not in {"i589_320", "i589_322"}]
     if request.method == "POST":
         try:
             save_answers(case, questions)
@@ -399,6 +403,14 @@ def review(case, generate=False):
                 spec["value"] = request.form.get(f"question_{spec['id']}", spec["value"])
             return review_page(case, questions, answer_error=error), 400
         if generate:
+            date_question = CaseQuestion.query.filter_by(case_type=CODE, field_key="i589_322").one()
+            answer = next((a for a in case.answers if a.question_id == date_question.id), None)
+            if answer is None:
+                answer = CaseAnswer(case_id=case.id, question_id=date_question.id)
+                db.session.add(answer)
+            answer.answer_text = datetime.now(ZoneInfo("America/New_York")).strftime("%m/%d/%Y")
+            db.session.flush()
+            db.session.expire(case, ["answers"])
             data = render_pdf(case)
             folder = Path(current_app.config["UPLOAD_FOLDER"]) / "cases" / str(case.id) / "generated"
             folder.mkdir(parents=True, exist_ok=True)

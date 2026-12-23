@@ -6,6 +6,11 @@ control is yes; ongoing organization participation also depends on the original
 membership answer. Hidden explanations retain saved values but are omitted from
 the PDF when inapplicable. Family-assistance and third-party-preparer questions
 and their dependent details are agency-only, not client questionnaire steps.
+The third-party-preparer answer is always Yes for agency-assisted applications.
+The preparer decision and applicant signature-date inputs are not editable review
+questions. Agency PDF generation stamps and saves the current America/New_York
+date in the applicant date box (and applicable supplement date boxes); previews
+retain the last generated date. This does not apply an applicant signature.
 
 I-589 edition 07/28/26 is packaged as `I-589-20260728`. The supplied blank PDF
 and its explicit field catalogue live in `assets/managed_forms/`. The catalogue

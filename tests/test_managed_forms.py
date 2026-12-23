@@ -71,6 +71,43 @@ class ManagedFormsTest(unittest.TestCase):
         self.assertTrue(image.data.startswith(b'\x89PNG'))
         self.assertEqual(self.web.get('/cases/20/review/filled-page/99.png').status_code,404)
 
+    def test_agency_preparer_and_generation_date_are_automatic(self):
+        from bs4 import BeautifulSoup
+        from datetime import datetime
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        from managed_forms import questions_and_answers
+        client = self.app.test_client()
+        client.post('/login/client', data={'username': 'legacy', 'password': 'client-test'})
+        with self.app.app_context():
+            specs = {q['key']: q for q in questions_and_answers(db.session.get(Case, 20))}
+            db.session.add(CaseAnswer(case_id=20, question_id=specs['i589_320']['id'], answer_text='No'))
+            db.session.commit()
+            self.assertNotIn('i589_322', {q['key'] for q in questions_and_answers(db.session.get(Case, 20), client=True)})
+            before = PdfReader(BytesIO(render_pdf(db.session.get(Case, 20)))).get_fields()
+            self.assertIn(before[specs['i589_322']['fields'][0]].get('/V'), ('', None))
+        review = BeautifulSoup(self.web.get('/cases/20/review').data, 'html.parser')
+        for key in ('i589_320', 'i589_322'):
+            self.assertIsNone(review.select_one(f'[name="question_{specs[key]["id"]}"]'))
+        for day in (4, 5):
+            with patch('managed_forms.datetime') as clock:
+                clock.now.return_value = datetime(2026, 11, day, 23, 30, tzinfo=ZoneInfo('America/New_York'))
+                response = self.web.post('/cases/20/generate', data={f'question_{specs["i589_322"]["id"]}': '01/01/1900',
+                                                                    f'question_{specs["i589_320"]["id"]}': 'No'})
+                self.assertEqual(response.status_code, 200)
+                clock.now.assert_called_once_with(ZoneInfo('America/New_York'))
+            fields = PdfReader(BytesIO(response.data)).get_fields()
+            self.assertEqual(fields[specs['i589_322']['fields'][0]]['/V'], f'11/0{day}/2026')
+            for choice in specs['i589_320']['choices']:
+                self.assertEqual(str(fields[choice['field']]['/V']) != '/Off', choice['label'].startswith('Yes'))
+            with self.app.app_context():
+                saved = CaseAnswer.query.filter_by(case_id=20, question_id=specs['i589_322']['id']).one()
+                self.assertEqual(saved.answer_text, f'11/0{day}/2026')
+            with patch('managed_forms.datetime') as clock:
+                preview = PdfReader(BytesIO(self.web.get('/cases/20/review/filled.pdf').data))
+                clock.now.assert_not_called()
+                self.assertEqual(preview.get_fields()[specs['i589_322']['fields'][0]]['/V'], f'11/0{day}/2026')
+
     def test_choices_and_long_answers_are_preserved(self):
         with self.app.app_context():
             case=db.session.get(Case,20)
