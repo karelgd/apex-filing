@@ -43,6 +43,14 @@ SIBLING_FIELDS = [(266, 267, 268, 269), (270, 271, 272, 273),
                   (274, 275, 277, 276), (278, 279, 280, 281)]
 FAMILY_LOCATION_CONTROLS = {261: 260, 265: 264, **{row[3]: row[2] for row in SIBLING_FIELDS}}
 
+# Follow-up -> controlling questions (all required), shared by PDF filtering and UI.
+NARRATIVE_CONTROLS = {289: (288,), 291: (290,), 293: (292,), 295: (294,),
+                      296: (294,), 297: (294, 296), 299: (298,), 301: (300,),
+                      306: (305,), 308: (307,), 310: (309,), 312: (311,)}
+NARRATIVE_GROUPS = [(288, 289), (290, 291), (292, 293), (294, 295, 296, 297),
+                    (298, 299), (300, 301), (302, 303, 304), (305, 306),
+                    (307, 308), (309, 310), (311, 312)]
+
 
 class Branches:
     def __init__(self, questions, data):
@@ -143,11 +151,8 @@ class Branches:
         if number in FAMILY_LOCATION_CONTROLS:
             value = self.answer(FAMILY_LOCATION_CONTROLS[number])
             return no(value) if value else bool(self.answer(number))
-        followups = {289: 288, 291: 290, 293: 292, 295: 294, 296: 294, 297: 296,
-                     299: 298, 301: 300, 306: 305, 308: 307, 310: 309, 312: 311}
-        if number in followups:
-            parent = followups[number]
-            return yes(self.answer(parent)) and (number != 297 or yes(self.answer(294)))
+        if number in NARRATIVE_CONTROLS:
+            return all(yes(self.answer(parent)) for parent in NARRATIVE_CONTROLS[number])
         if number == 304:
             return yes(self.answer(302)) or yes(self.answer(303))
         if 323 <= number <= 333:

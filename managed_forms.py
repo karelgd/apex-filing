@@ -14,7 +14,8 @@ from pypdf.generic import NameObject
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
 from managed_i589_content import PAIRS, RESERVED, SECTIONS, address_title, choice_text, question_text
 from forms import US_STATES, normalize_us_phone
-from managed_i589_workflow import DATA_KEY, MAX_ROWS, SIBLING_FIELDS, Branches, apply_branches, workflow_specs
+from managed_i589_workflow import (DATA_KEY, MAX_ROWS, SIBLING_FIELDS, NARRATIVE_CONTROLS,
+                                    NARRATIVE_GROUPS, Branches, apply_branches, workflow_specs)
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -81,7 +82,7 @@ def questions_and_answers(case, client=False):
         number = int(spec["key"].split("_")[1])
         if number in RESERVED or number in PAIRS.values():
             continue
-        if client and not spec["client"]:
+        if client and (not spec["client"] or 315 <= number <= 320):
             continue
         q = records.get(spec["key"])
         if q is None:
@@ -241,6 +242,20 @@ def client_steps(questions, workflow=None):
                        prompt_es="Por favor, complete la información de sus hermanos y hermanas.",
                        value="complete" if all(block["complete"] for block in blocks) else "")
         result = [history if q is siblings[0] else q for q in result if q not in siblings or q is siblings[0]]
+    for numbers in NARRATIVE_GROUPS:
+        components = []
+        for number in numbers:
+            component = dict(by_key[f"i589_{number:03}"])
+            controls = NARRATIVE_CONTROLS.get(number, (302, 303) if number == 304 else ())
+            component.update(controls=[str(by_key[f"i589_{n:03}"]["id"]) for n in controls],
+                             controls_any=number == 304,
+                             visible=Branches(questions, workflow).active(component))
+            components.append(component)
+        group = dict(components[0], kind="conditional", components=components,
+                     value="complete" if all(q["value"].strip() for q in components if q["visible"]) else "")
+        keys = {q["key"] for q in components}
+        result = [group if q["key"] == group["key"] else q for q in result
+                  if q["key"] not in keys or q["key"] == group["key"]]
     return result
 
 

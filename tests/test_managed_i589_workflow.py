@@ -131,7 +131,7 @@ class WorkflowTest(unittest.TestCase):
                           297: 'DORMANT TOO', 302: 'No', 303: 'Yes', 315: 'No', 260: 'Yes'},
                          {'schools': '0', 'jobs': '0', 'siblings': '0', 'residences': '1', 'mailing': 'No', 'additional': 'No'})
         keys = {q['key'] for q in self.steps()}
-        self.assertTrue({'i589_291', 'i589_304', 'i589_196'} <= keys)
+        self.assertTrue({'i589_290', 'i589_302', 'i589_196'} <= keys)
         self.assertFalse({'i589_289', 'i589_296', 'i589_297', 'i589_261', 'i589_226', 'i589_246',
                           'i589_266', 'i589_202', 'i589_016', 'i589_316', 'flow_helpers', 'i589_386'} & keys)
         with self.app.app_context():
@@ -168,7 +168,8 @@ class WorkflowTest(unittest.TestCase):
 
     def test_agency_helpers_validate_and_hidden_notes_do_not_reappear(self):
         self.set_answers({315: 'Yes (If Yes, list the name and relationship.)'}, {'helpers': '3', 'additional': 'Yes'})
-        self.assertTrue({'flow_extra_helper_3_0', 'i589_386'} <= {q['key'] for q in self.steps()})
+        self.assertIn('i589_386', {q['key'] for q in self.steps()})
+        self.assertNotIn('flow_extra_helper_3_0', {q['key'] for q in self.steps()})
         bad = self.agency.post('/cases/20/review', data={'question_flow_entries': '1.5'})
         self.assertEqual(bad.status_code, 400)
         self.assertIn(b'Enter a whole number', bad.data)
@@ -176,6 +177,46 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(bad.status_code, 400)
         with self.app.app_context():
             self.assertNotIn('entries', workflow_values(db.session.get(Case, 20)))
+
+    def test_conditional_groups_save_hidden_answers_and_alias_old_links(self):
+        from managed_i589_workflow import NARRATIVE_GROUPS
+        for numbers in NARRATIVE_GROUPS:
+            group = next(q for q in self.steps() if q['key'] == f'i589_{numbers[0]:03}')
+            self.assertEqual(group['kind'], 'conditional')
+            self.assertEqual([q['key'] for q in group['components']], [f'i589_{n:03}' for n in numbers])
+            self.assertFalse(group['value'])
+        group = next(q for q in self.steps() if q['key'] == 'i589_292')
+        parent, detail = group['components']
+        self.assertFalse(detail['visible'])
+        for decision in ('Yes', 'No', 'Yes'):
+            response = self.client.post('/client/cases/20/questionnaire?q=i589_293', data={
+                f'question_{parent["id"]}': decision, f'question_{detail["id"]}': 'SAVED EXPLANATION', 'action': 'next'})
+            self.assertEqual(response.status_code, 302)
+            self.assertIn('q=i589_294', response.location)
+            group = next(q for q in self.steps() if q['key'] == 'i589_292')
+            self.assertEqual(group['components'][1]['visible'], decision == 'Yes')
+            self.assertEqual(group['components'][1]['value'], 'SAVED EXPLANATION')
+            self.assertTrue(group['value'])
+            with self.app.app_context():
+                values = {q['key']: q for q in pdf_questions(db.session.get(Case, 20))}
+                self.assertEqual(values['i589_293']['value'], 'SAVED EXPLANATION' if decision == 'Yes' else '')
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_293').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-conditional textarea')), 1)
+        self.assertIn('Explique las circunstancias', str(page))
+        self.set_answers({294: 'No', 296: 'Yes', 302: 'No', 303: 'Yes'})
+        groups = {q['key']: q for q in self.steps()}
+        self.assertEqual([q['visible'] for q in groups['i589_294']['components']], [True, False, False, False])
+        self.assertTrue(groups['i589_302']['components'][-1]['visible'])
+        self.set_answers({303: 'No'})
+        self.assertFalse(next(q for q in self.steps() if q['key'] == 'i589_302')['components'][-1]['visible'])
+
+    def test_preparation_questions_are_agency_only_even_with_saved_helpers(self):
+        self.set_answers({315: 'Yes (If Yes, list the name and relationship.)', 316: 'RELATIVE', 320: 'Yes'}, {'helpers': '3'})
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            self.assertFalse(any(315 <= int(q['key'].split('_')[1]) <= 320 for q in questions_and_answers(case, client=True)))
+            self.assertEqual(next(q for q in questions_and_answers(case) if q['key'] == 'i589_316')['value'], 'RELATIVE')
+        self.assertFalse(any(q.get('workflow_key') == 'helpers' or q.get('repeat_name') == 'helper' for q in self.steps()))
 
     def test_three_residences_share_one_page_and_keep_separate_pdf_fields(self):
         self.set_answers({}, {'residences': '3'})

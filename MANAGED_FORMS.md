@@ -1,5 +1,12 @@
 # Managed Form Editions
 
+Client narrative questions keep their yes/no controls and conditional explanations
+on one page. The shared travel/foreign-status explanation appears when either
+control is yes; ongoing organization participation also depends on the original
+membership answer. Hidden explanations retain saved values but are omitted from
+the PDF when inapplicable. Family-assistance and third-party-preparer questions
+and their dependent details are agency-only, not client questionnaire steps.
+
 I-589 edition 07/28/26 is packaged as `I-589-20260728`. The supplied blank PDF
 and its explicit field catalogue live in `assets/managed_forms/`. The catalogue
 is built during development, reviewed and checked in. No field detection runs

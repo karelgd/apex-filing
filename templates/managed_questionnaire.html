@@ -33,7 +33,9 @@
       {% if current_question %}
         {% if answer_error and not phone_error %}<div class="alert alert-danger" role="alert" {{ bilingual(answer_error.en, answer_error.es) }}>{{ answer_error.en }}</div>{% endif %}
         <p class="text-secondary"><span {{ bilingual('Question', 'Pregunta') }}>Question</span> {{ current_index }} <span {{ bilingual('of', 'de') }}>of</span> {{ all_questions|length }}</p>
-        {% if current_question.kind == 'siblings' %}
+        {% if current_question.kind == 'conditional' %}
+          {% include '_managed_conditional.html' %}
+        {% elif current_question.kind == 'siblings' %}
           {% include '_managed_siblings.html' %}
         {% elif current_question.kind == 'work_history' %}
           {% include '_managed_work_history.html' %}
@@ -61,7 +63,16 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=sibling-blocks"><script>
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=conditional-followups"><script>
+  document.querySelectorAll('.managed-conditional').forEach((group) => {
+    const update = () => group.querySelectorAll('[data-conditional-field]').forEach((field) => {
+      const controls = field.dataset.controls.split(',').filter(Boolean);
+      const answers = controls.map((id) => group.querySelector('#answer-' + id).value.startsWith('Yes'));
+      field.hidden = controls.length > 0 && !(field.dataset.controlsAny === 'true' ? answers.some(Boolean) : answers.every(Boolean));
+    });
+    group.addEventListener('change', update);
+    update();
+  });
   document.querySelectorAll('.managed-sibling-block').forEach((block) => {
     const deceased = block.querySelector('[data-sibling-deceased] select');
     const location = block.querySelector('[data-sibling-location]');

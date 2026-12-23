@@ -1,0 +1,7 @@
+<div class="managed-conditional">
+  {% for question in current_question.components %}
+  <div class="mb-4" data-conditional-field data-controls="{{ question.controls|join(',') }}" data-controls-any="{{ 'true' if question.controls_any else 'false' }}" {% if not question.visible %}hidden{% endif %}>
+    {% include '_managed_answer.html' %}
+  </div>
+  {% endfor %}
+</div>
