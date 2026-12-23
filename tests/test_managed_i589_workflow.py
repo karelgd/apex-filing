@@ -411,7 +411,7 @@ class WorkflowTest(unittest.TestCase):
             self.assertEqual(workflow_values(case)['extra_sibling_5_0'], 'EXTRASIBLING')
             self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
 
-    def test_persecution_country_decision_shares_address_page_and_reuses_pdf_values(self):
+    def test_persecution_country_decision_keeps_second_pdf_row_blank_unless_different(self):
         before = ['FIRST STREET', 'HAVANA', 'HAVANA', 'CUBA', '01/20', '02/21']
         self.set_answers({**dict(zip(range(184, 190), before)), 190: 'SAVED OTHER STREET'}, {'residences': '1'})
         page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_184').data, 'html.parser')
@@ -424,14 +424,28 @@ class WorkflowTest(unittest.TestCase):
             case = db.session.get(Case, 20)
             specs = {q['key']: q for q in questions_and_answers(case)}
             fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
-            for number, value in zip(range(190, 196), before):
+            for number, value in zip(range(184, 190), before):
                 self.assertEqual(fields[specs[f'i589_{number:03}']['fields'][0]]['/V'], value)
+            for number in range(190, 196):
+                self.assertIn(fields[specs[f'i589_{number:03}']['fields'][0]].get('/V'), ('', None))
             self.assertEqual(specs['i589_190']['value'], 'SAVED OTHER STREET')
         response = self.client.post('/client/cases/20/questionnaire?q=i589_184', data={'question_flow_persecution_country': 'No', 'action': 'next'})
         self.assertIn('q=i589_190', response.location)
         page = BeautifulSoup(self.client.get(response.location).data, 'html.parser')
         self.assertEqual(page.select_one('legend')['data-question-es'], '¿Cuál es la dirección en el país donde teme persecución?')
         self.assertEqual(page.select_one('.managed-address input')['value'], 'SAVED OTHER STREET')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            self.assertEqual(fields[specs['i589_190']['fields'][0]]['/V'], 'SAVED OTHER STREET')
+            self.assertEqual(fields[specs['i589_184']['fields'][0]]['/V'], 'FIRST STREET')
+        self.set_answers(dict(zip(range(190, 196), ['  first   street ', 'havana', 'HAVANA', 'cuba', '12/19', '02/21'])))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for number in range(190, 196):
+                self.assertIn(fields[specs[f'i589_{number:03}']['fields'][0]].get('/V'), ('', None))
+            self.assertEqual(next(q['value'] for q in questions_and_answers(case) if q['key'] == 'i589_190'), '  first   street ')
 
 
 if __name__ == '__main__':

@@ -93,9 +93,11 @@ number of address blocks, with the current address first. Every block retains
 its original individual answer IDs or overflow keys. Old address-row links and
 partially completed forms resolve to this combined step without clearing fields.
 The pre-U.S. address includes an inline persecution-country Yes/No question. Yes
-reuses that address in the persecution-country PDF boxes; No shows the separate
+leaves the second PDF address row blank; No shows the separate
 address question. Previously saved separate-address answers remain dormant when
 Yes is selected, and return if the decision changes to No.
+Identical saved addresses (ignoring case and whitespace) are also printed only
+once, without deleting the saved second address or its dates.
 
 School history also uses one client step with one block per school, ordered most
 recent first. Each block saves its name, type, address and attendance dates in

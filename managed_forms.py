@@ -441,13 +441,16 @@ def pdf_questions(case):
     data = workflow_values(case)
     branches = Branches(questions, data)
     values = {q["key"]: q["value"] for q in questions}
+    addresses = [tuple(" ".join(values.get(f"i589_{n:03}", "").split()).casefold()
+                       for n in range(start, start + 4)) for start in (184, 190)]
+    duplicate_address = all(addresses[0][i] for i in (0, 1, 3)) and addresses[0] == addresses[1]
     full_name = values.get("i589_313") or " ".join(values.get(f"i589_{n:03}", "") for n in (6, 7, 5)).strip() or case.client.full_name
     for spec in questions:
         number = int(spec["key"].split("_")[1])
         if not branches.active(spec):
             spec["value"] = ""
-        if 190 <= number <= 195 and data.get("persecution_country") == "Yes":
-            spec["value"] = values.get(f"i589_{number - 6:03}", "")
+        if 190 <= number <= 195 and duplicate_address:
+            spec["value"] = ""
         if number == 58:
             spec["value"] = ("No" if branches.married() else "Yes") if branches.answer(25) else ""
         if number == 87 and branches.answer(86).startswith("I do not have any children"):
