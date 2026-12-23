@@ -1,0 +1,19 @@
+<fieldset class="managed-address">
+  <legend {{ bilingual(current_question.prompt_en, current_question.prompt_es) }}>{{ current_question.prompt_en }}</legend>
+  <div class="managed-address-grid">
+    {% for field in current_question.components %}
+    <div class="managed-address-field {{ 'managed-address-wide' if field.autocomplete == 'address-line1' else '' }}">
+      <label for="answer-{{ field.id }}" {{ bilingual(field.label_en, field.label_es) }}>{{ field.label_en }}</label>
+      {% if field.state_select %}
+      <select id="answer-{{ field.id }}" name="question_{{ field.id }}" class="form-select" autocomplete="{{ field.autocomplete }}">
+        <option value="" {{ bilingual('Select a state', 'Seleccione un estado') }}>Select a state</option>
+        {% if field.value and field.value not in states %}<option selected value="{{ field.value }}">{{ field.value }}</option>{% endif %}
+        {% for state in states %}<option value="{{ state }}" {% if field.value == state %}selected{% endif %}>{{ state }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input id="answer-{{ field.id }}" name="question_{{ field.id }}" value="{{ field.value }}" class="form-control" type="text" maxlength="30000" autocomplete="{{ field.autocomplete }}" {% if field.autocomplete == 'postal-code' %}inputmode="numeric"{% endif %}>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</fieldset>

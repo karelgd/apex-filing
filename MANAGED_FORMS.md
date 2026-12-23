@@ -35,6 +35,13 @@ are presented as one question while preserving their old keys and saved values.
 
 ## Deployment
 
+Client address steps group the current U.S. residence, mailing address and each
+address-history row into a single mini-form. Component IDs, stored answers and
+PDF mappings are unchanged. Old component links/resume positions resolve to their
+address step. Apartment and in-care-of fields are optional for progress tracking;
+incomplete addresses can be saved and resumed. History rows retain country and
+province inputs for non-U.S. addresses.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

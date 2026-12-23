@@ -36,4 +36,11 @@
 .managed-current-question .managed-answer label { font-size: 23px; line-height: 1.45; margin-bottom: 24px; }
 .managed-current-question .form-control, .managed-current-question .form-select { min-height: 48px; }
 .managed-question-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.managed-address { min-width: 0; }
+.managed-address legend { font-size: 23px; line-height: 1.45; font-weight: 600; margin-bottom: 24px; }
+.managed-address-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.managed-address-field { min-width: 0; }
+.managed-address-field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.managed-address-wide { grid-column: 1 / -1; }
+@media (max-width: 500px) { .managed-address-grid { grid-template-columns: 1fr; gap: 16px; } .managed-address legend { font-size: 20px; } }
 @media (max-width: 700px) { .managed-client-layout { grid-template-columns: 1fr; gap: 20px; } .managed-client-sidebar { position: static; height: 260px; min-height: 0; } .managed-progress-head { padding: 12px 16px; } .managed-current-question { padding: 8px 0; } .managed-current-question .managed-answer label { font-size: 20px; } }

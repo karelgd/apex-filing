@@ -204,6 +204,52 @@ class ManagedFormsTest(unittest.TestCase):
             self.assertEqual(str(fields[primary['choices'][0]['field']]['/V']),'/Off')
             self.assertNotEqual(str(fields[primary['choices'][1]['field']]['/V']),'/Off')
 
+    def test_grouped_addresses_preserve_individual_answers_and_pdf_mapping(self):
+        from bs4 import BeautifulSoup
+        from managed_forms import client_steps, questions_and_answers
+        client = self.app.test_client()
+        client.post('/login/client', data={'username': 'legacy', 'password': 'client-test'})
+        with self.app.app_context():
+            flat = questions_and_answers(db.session.get(Case, 20), client=True)
+            steps = client_steps(flat)
+            self.assertEqual(len(steps), len(flat) - 44)
+            address = next(q for q in steps if q['key'] == 'i589_009')
+            mailing = next(q for q in steps if q['key'] == 'i589_016')
+            self.assertEqual(len(address['components']), 5)
+            self.assertEqual(len(mailing['components']), 6)
+            self.assertNotIn('i589_010', [q['key'] for q in steps])
+            self.assertIn('i589_014', [q['key'] for q in steps])
+            values = ['123 Main Street', '', 'Miami', 'FL', '33101']
+            payload = {f'question_{q["id"]}': v for q, v in zip(address['components'], values)}
+            forged = flat[0]
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire?q=i589_010').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-address [name^="question_"]')), 5)
+        self.assertEqual(page.select_one('legend')['data-question-es'], address['prompt_es'])
+        self.assertIsNone(page.select_one('.managed-question-nav a[href$="q=i589_010"]'))
+        response = client.post('/client/cases/20/questionnaire?q=i589_009', data={
+            **payload, f'question_{forged["id"]}': 'Yes', 'action': 'exit'})
+        self.assertEqual(response.status_code, 302)
+        resumed = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
+        self.assertIsNotNone(resumed.select_one('.managed-current-question [name="question_%s"]' % next(q['id'] for q in flat if q['key'] == 'i589_014')))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            self.assertIsNone(CaseAnswer.query.filter_by(case_id=20, question_id=forged['id']).first())
+            self.assertTrue(next(q for q in client_steps(questions_and_answers(case, client=True)) if q['key'] == address['key'])['value'])
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for component, value in zip(address['components'], values):
+                self.assertEqual(fields[component['fields'][0]].get('/V', ''), value)
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire?q=i589_009').data, 'html.parser')
+        self.assertEqual(page.select_one('.managed-address input')['value'], values[0])
+        # Partial addresses stay resumable, including old component-key bookmarks.
+        client.post('/client/cases/20/questionnaire?q=i589_013', data={**payload, f'question_{address["components"][2]["id"]}': '', 'action': 'exit'})
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
+        self.assertIsNotNone(page.select_one('.managed-address'))
+        self.assertEqual(page.select_one('.managed-address input')['value'], values[0])
+        with client.session_transaction() as saved:
+            saved['managed_resume_20'] = 'i589_022'
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-address [name^="question_"]')), 6)
+
 
 if __name__=='__main__':
     unittest.main()
