@@ -6,12 +6,13 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
+from managed_i589_content import PAIRS, RESERVED, SECTIONS, choice_text, question_text
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -53,12 +54,31 @@ def questions_and_answers(case, client=False):
     saved = {a.question_id: a.answer_text or "" for a in case.answers}
     result = []
     for spec in catalogue()["questions"]:
+        number = int(spec["key"].split("_")[1])
+        if number in RESERVED or number in PAIRS.values():
+            continue
         if client and not spec["client"]:
             continue
         q = records.get(spec["key"])
         if q is None:
             abort(503, description="This managed edition has not been installed.")
-        result.append(dict(spec, id=q.id, value=saved.get(q.id, "")))
+        item = dict(spec, id=q.id, value=saved.get(q.id, ""))
+        if number in PAIRS:
+            sibling = next(s for s in catalogue()["questions"] if s["key"] == f"i589_{PAIRS[number]:03}")
+            item["fields"] = spec["fields"] + sibling["fields"]
+            item["choices"] = [{"label": "Yes", "field": spec["fields"][0]},
+                               {"label": "No", "field": sibling["fields"][0]}]
+            other = records[sibling["key"]]
+            item["paired_question_id"] = other.id
+            if not item["value"] and saved.get(other.id) == "Yes":
+                item["value"] = "No"
+        item["prompt_en"], item["prompt_es"] = question_text(item)
+        item["section_en"], item["section_es"] = SECTIONS[spec["page"]]
+        item["choices"] = [dict(choice, label_es=choice_text(choice["label"]),
+                                label_en=("Yes" if choice["label"].startswith("Yes") else "No" if choice["label"].startswith("No") else
+                                          "Male" if choice["label"].endswith("Check Male") else "Female" if choice["label"].endswith("Check Female") else choice["label"]))
+                           for choice in item["choices"]]
+        result.append(item)
     return result
 
 
@@ -76,6 +96,8 @@ def save_answers(case, questions):
         answer = existing.get(spec["id"]) or CaseAnswer(case_id=case.id, question_id=spec["id"])
         answer.answer_text = value
         db.session.add(answer)
+        if spec.get("paired_question_id") in existing:
+            existing[spec["paired_question_id"]].answer_text = ""
     db.session.flush()
     db.session.expire(case, ["answers"])
     client_questions = questions_and_answers(case, client=True)
@@ -84,25 +106,41 @@ def save_answers(case, questions):
 
 def client_questionnaire(case):
     questions = questions_and_answers(case, client=True)
-    pages = sorted({q["page"] for q in questions})
-    page = request.args.get("section", pages[0], type=int)
-    if page not in pages:
+    resume_key = f"managed_resume_{case.id}"
+    keys = [q["key"] for q in questions]
+    first_missing = next((q["key"] for q in questions if not q["value"].strip()), "complete")
+    selected = request.args.get("q") or session.get(resume_key) or first_missing
+    if not request.args.get("q") and request.args.get("section", type=int):
+        selected = next((q["key"] for q in questions if q["page"] == request.args.get("section", type=int)), "")
+    if selected != "complete" and selected not in keys:
         abort(404)
-    current = [q for q in questions if q["page"] == page]
+    index = keys.index(selected) if selected in keys else len(keys)
+    current = questions[index] if index < len(questions) else None
     if request.method == "POST":
-        save_answers(case, current)
+        # Accept already-open section forms from before the single-question release.
+        legacy = not request.args.get("q") and request.args.get("section", type=int)
+        posted_questions = [q for q in questions if q["page"] == legacy] if legacy else [current] if current else []
+        save_answers(case, posted_questions)
         action = request.form.get("action")
+        jump = request.form.get("jump_to") if action == "jump" else None
+        if action == "jump" and jump not in keys + ["complete"]:
+            abort(400)
         if action == "submit":
             case.status = "Ready for Review"
         db.session.commit()
+        next_key = keys[index+1] if index+1 < len(keys) else "complete"
+        session[resume_key] = next_key if current and request.form.get(f"question_{current['id']}", "").strip() else selected
         if action in {"exit", "submit"}:
             flash("Your answers have been saved." if action == "exit" else "Your answers were sent for agency review.", "success")
             return redirect(url_for("client_dashboard"))
-        index = pages.index(page)
-        next_page = pages[min(index + 1, len(pages)-1)] if action == "next" else pages[max(index-1, 0)]
-        return redirect(url_for("questionnaire", case_id=case.id, section=next_page))
-    return render_template("managed_questionnaire.html", case=case, questions=current, all_questions=questions,
-                           pages=pages, page=page, edition=catalogue()["edition"])
+        target = jump if action == "jump" else keys[max(0, index-1)] if action == "back" else next_key
+        session[resume_key] = target
+        return redirect(url_for("questionnaire", case_id=case.id, q=target))
+    answered = sum(bool(q["value"].strip()) for q in questions)
+    percent = round(answered * 100 / max(1, len(questions)), 1)
+    return render_template("managed_questionnaire.html", case=case, current_question=current,
+                           all_questions=questions, current_index=index+1, first_missing=first_missing,
+                           answered=answered, percent=percent, edition=catalogue()["edition"])
 
 
 def review(case, generate=False):
@@ -138,6 +176,9 @@ def render_pdf(case):
     writer.root_object["/AcroForm"].pop(NameObject("/XFA"), None)
     values = {name: "/Off" if fields[name].get("/FT") == "/Btn" else ""
               for name in catalogue()["excluded_fields"] if name in fields and "BarCode" not in name}
+    for spec in catalogue()["questions"]:
+        if int(spec["key"].split("_")[1]) in RESERVED:
+            values.update({name: "" for name in spec["fields"]})
     continuation = []
     for spec in questions_and_answers(case):
         value = spec["value"]

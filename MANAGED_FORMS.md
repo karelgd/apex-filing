@@ -8,7 +8,7 @@ when a case is created, reviewed or generated.
 The Apex Form Library is read-only. Former upload/builder endpoints return 410.
 Other existing form editions continue through their existing questionnaire flow.
 The managed edition is selected during CRM case creation. It supports client
-section-based saving, agency review, rendered filled-page preview, editing and
+single-question saving, agency review, rendered filled-page preview, editing and
 download. Preview responses are private and uncached. Generation is restricted
 by existing case access and Form Filler download permissions.
 
@@ -22,6 +22,16 @@ Barcodes are preserved. Signature widgets and interview/hearing fields stay
 blank; generating a PDF is not signing or filing an application. Agency preparer
 fields are not sent to the client. Long answers are retained in referenced
 continuation sheets rather than truncated. The generated PDF remains fillable.
+
+Client presentation uses one question at a time with a vertical sidebar, saved
+answer markers and a filled percentage bar. The current session remembers where
+to resume; without it, reopening defaults to the first unanswered question.
+The existing view-language selector switches prompts, choices and buttons between
+English and Spanish without translating or changing the stored answer values.
+`managed_i589_content.py` provides explicit bilingual wording for all client
+questions. It sends no client information to an external translation service.
+Government-only fields are hidden and kept blank. Separate yes/no PDF widgets
+are presented as one question while preserving their old keys and saved values.
 
 ## Deployment
 

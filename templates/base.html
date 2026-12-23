@@ -59,7 +59,7 @@
                 </label>
               </li>
             {% endif %}
-            <li class="nav-item"><a class="nav-link app-logout-link" href="{{ url_for('logout') }}">Logout</a></li>
+            <li class="nav-item"><a class="nav-link app-logout-link" href="{{ url_for('logout') }}" data-i18n="logout">Logout</a></li>
           {% endif %}
         </ul>
       </div>
@@ -190,7 +190,7 @@
     });
   </script>
   {% if current_user.is_authenticated and current_user.role == 'client' %}
-    <script src="{{ url_for('static', filename='client_language.js') }}?v=20260831-document-center"></script>
+    <script src="{{ url_for('static', filename='client_language.js') }}?v=managed-single-question"></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

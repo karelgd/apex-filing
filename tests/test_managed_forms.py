@@ -132,7 +132,7 @@ class ManagedFormsTest(unittest.TestCase):
                 q=CaseQuestion.query.filter_by(case_type=CODE,field_key=spec['key']).one()
                 value=spec['choices'][0]['label'] if spec['choices'] else f'TEST{index:03}'
                 db.session.add(CaseAnswer(case_id=20,question_id=q.id,answer_text=value))
-                if not spec['choices']:
+                if not spec['choices'] and int(spec['key'].split('_')[1]) not in range(52,58):
                     expected.update({field:value for field in spec['fields']})
             db.session.commit()
             data=render_pdf(db.session.get(Case,20))
@@ -155,6 +155,54 @@ class ManagedFormsTest(unittest.TestCase):
                     widget=annotation.get_object()
                     if widget.get('/T') in expected:
                         self.assertIn('/N',widget.get('/AP',{}))
+
+    def test_single_question_navigation_resume_and_translations(self):
+        from bs4 import BeautifulSoup
+        from managed_forms import questions_and_answers
+        client=self.app.test_client()
+        client.post('/login/client',data={'username':'legacy','password':'client-test'})
+        with self.app.app_context():
+            questions=questions_and_answers(db.session.get(Case,20),client=True)
+            self.assertTrue(all(q['prompt_es'] and q['prompt_en'] for q in questions))
+            self.assertTrue(all(c['label_es'] for q in questions for c in q['choices']))
+            self.assertFalse(any('use only' in q['prompt'].lower() for q in questions))
+            first=questions[0]
+            second=questions[1]
+        response=client.get('/client/cases/20/questionnaire')
+        page=BeautifulSoup(response.data,'html.parser')
+        self.assertEqual(len(page.select('.managed-current-question [name^="question_"]')),1)
+        self.assertEqual(page.select_one('label[for^="answer-"]')['data-question-es'],first['prompt_es'])
+        self.assertEqual(len(page.select('.managed-question-nav [aria-current="step"]')),1)
+        saved=client.post('/client/cases/20/questionnaire?q='+first['key'],data={f'question_{first["id"]}':'Yes',f'question_{second["id"]}':'FORGED','action':'exit'})
+        self.assertEqual(saved.status_code,302)
+        resumed=BeautifulSoup(client.get('/client/cases/20/questionnaire').data,'html.parser')
+        self.assertIsNotNone(resumed.select_one(f'[name="question_{second["id"]}"]'))
+        self.assertGreater(float(resumed.select_one('progress')['value']),0)
+        with self.app.app_context():
+            self.assertIsNone(CaseAnswer.query.filter_by(case_id=20,question_id=second['id']).first())
+        client.post('/client/cases/20/questionnaire?q='+second['key'],data={f'question_{second["id"]}':'123456789','action':'back'})
+        revisited=BeautifulSoup(client.get('/client/cases/20/questionnaire?q='+first['key']).data,'html.parser')
+        self.assertEqual(revisited.select_one('option[selected]')['value'],'Yes')
+        jumped=client.post('/client/cases/20/questionnaire?q='+second['key'],data={f'question_{second["id"]}':'987654321','action':'jump','jump_to':first['key']})
+        self.assertEqual(jumped.status_code,302)
+        self.assertIn(first['key'],jumped.location)
+        with self.app.app_context():
+            self.assertEqual(CaseAnswer.query.filter_by(case_id=20,question_id=second['id']).one().answer_text,'987654321')
+
+    def test_paired_yes_no_maps_both_pdf_boxes_without_duplicate_question(self):
+        from managed_forms import questions_and_answers
+        with self.app.app_context():
+            q=CaseQuestion.query.filter_by(case_type=CODE,field_key='i589_082').one()
+            legacy=CaseQuestion.query.filter_by(case_type=CODE,field_key='i589_083').one()
+            db.session.add(CaseAnswer(case_id=20,question_id=legacy.id,answer_text='Yes'))
+            db.session.commit()
+            presented=questions_and_answers(db.session.get(Case,20),client=True)
+            primary=next(s for s in presented if s['key']=='i589_082')
+            self.assertEqual(primary['value'],'No')
+            self.assertFalse(any(s['key']=='i589_083' for s in presented))
+            fields=PdfReader(BytesIO(render_pdf(db.session.get(Case,20)))).get_fields()
+            self.assertEqual(str(fields[primary['choices'][0]['field']]['/V']),'/Off')
+            self.assertNotEqual(str(fields[primary['choices'][1]['field']]['/V']),'/Off')
 
 
 if __name__=='__main__':

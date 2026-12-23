@@ -15,3 +15,25 @@
 .managed-page-scroll img { display: block; width: 100%; height: auto; }
 @media (max-width: 900px) { .managed-review { grid-template-columns: 1fr; } .managed-preview { position: static; height: 70vh; } }
 @media (max-width: 600px) { .managed-answer-grid { grid-template-columns: 1fr; } }
+.managed-client-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: start; }
+.managed-client-sidebar { position: sticky; top: 16px; height: calc(100vh - 120px); background: white; border: 1px solid #d5dde3; border-radius: 6px; display: flex; flex-direction: column; min-height: 320px; }
+.managed-progress-head { padding: 20px; border-bottom: 1px solid #d5dde3; }
+.managed-client-progress { width: 100%; height: 10px; display: block; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: #e3e8ed; accent-color: #168263; }
+.managed-client-progress::-webkit-progress-bar { background: #e3e8ed; }
+.managed-client-progress::-webkit-progress-value { background: #168263; }
+.managed-client-progress::-moz-progress-bar { background: #168263; }
+.managed-resume-link { font-size: 13px; }
+.managed-question-nav { overflow-y: auto; min-height: 0; padding: 8px; }
+.managed-question-nav summary { display: flex; justify-content: space-between; gap: 10px; padding: 12px 8px; cursor: pointer; font-weight: 600; }
+.managed-question-nav summary small { flex-shrink: 0; color: #61717e; }
+.managed-question-link { display: flex; align-items: start; gap: 10px; padding: 10px; color: #425364; text-decoration: none; border-left: 3px solid transparent; border-radius: 3px; font-size: 13px; }
+.managed-question-link:hover { background: #f0f4f6; }
+.managed-question-link[aria-current] { background: #eaf0ff; color: #144eab; border-left-color: #2768d1; }
+.managed-question-link > span:nth-child(2) { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.managed-answer-status { width: 9px; height: 9px; border: 1px solid #a6b1bc; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+.is-answered .managed-answer-status { background: #168263; border-color: #168263; }
+.managed-current-question { max-width: 800px; min-width: 0; padding: 28px 0; }
+.managed-current-question .managed-answer label { font-size: 23px; line-height: 1.45; margin-bottom: 24px; }
+.managed-current-question .form-control, .managed-current-question .form-select { min-height: 48px; }
+.managed-question-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+@media (max-width: 700px) { .managed-client-layout { grid-template-columns: 1fr; gap: 20px; } .managed-client-sidebar { position: static; height: 260px; min-height: 0; } .managed-progress-head { padding: 12px 16px; } .managed-current-question { padding: 8px 0; } .managed-current-question .managed-answer label { font-size: 20px; } }

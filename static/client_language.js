@@ -3,6 +3,7 @@
   const dictionaries = {
     es: {
       language_label: "Idioma",
+      logout: "Cerrar sesión",
       agency: "Agencia",
       client_portal: "Portal del cliente",
       client_portal_help: "Revise las actualizaciones de su caso, la informacion de contacto de su agencia y las acciones solicitadas.",
@@ -67,6 +68,8 @@
       "Document uploaded.": "Documento subido.",
       "Documents uploaded.": "Documentos subidos.",
       "Progress saved.": "Progreso guardado.",
+      "Your answers have been saved.": "Sus respuestas se han guardado.",
+      "Your answers were sent for agency review.": "Sus respuestas se enviaron a la agencia para su revisión.",
       "Choose a document to upload.": "Elija un documento para subir.",
       "For security, only PDF, image, and DOCX files are accepted.": "Por seguridad, solo se aceptan archivos PDF, imagen y DOCX.",
       your_questionnaires: "Sus cuestionarios",

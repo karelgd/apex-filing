@@ -1,17 +1,63 @@
 {% extends 'base.html' %}
+{% macro bilingual(en, es) -%}data-question-i18n data-question-en="{{ en }}" data-question-es="{{ es }}"{%- endmacro %}
 {% block content %}
-<div class="managed-heading"><div><h1 class="h3">I-589 Questionnaire</h1><p class="text-secondary">Edition {{ edition }} · {{ questions[0].section }}</p></div><span>{{ case.progress_percentage }}% answered</span></div>
-<nav class="managed-sections" aria-label="Questionnaire sections">
-  {% for number in pages %}<a class="{{ 'active' if number == page else '' }}" href="{{ url_for('questionnaire', case_id=case.id, section=number) }}">{{ (all_questions|selectattr('page','equalto',number)|first).section }}</a>{% endfor %}
-</nav>
-<form method="post" class="managed-client-form">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="managed-answer-grid">{% for question in questions %}{% include '_managed_answer.html' %}{% endfor %}</div>
-  <div class="managed-actions">
-    {% if page != pages[0] %}<button class="btn btn-outline-secondary" name="action" value="back">Back</button>{% endif %}
-    {% if page != pages[-1] %}<button class="btn btn-primary" name="action" value="next">Save and continue</button>{% else %}<button class="btn btn-primary" name="action" value="submit">Send for review</button>{% endif %}
-    <button class="btn btn-outline-secondary" name="action" value="exit">Save and exit</button>
-  </div>
-</form>
+<h1 class="h3 mb-4">i589 v.07.28.2026 <span {{ bilingual('Questionnaire', 'Cuestionario') }}>Questionnaire</span></h1>
+<div class="managed-client-layout">
+  <aside class="managed-client-sidebar" aria-label="Questionnaire progress">
+    <div class="managed-progress-head">
+      <div class="d-flex justify-content-between mb-2"><strong {{ bilingual('Your progress', 'Su progreso') }}>Your progress</strong><strong>{{ percent }}%</strong></div>
+      <progress class="managed-client-progress" value="{{ percent }}" max="100" aria-label="{{ percent }}%">{{ percent }}%</progress>
+      <p class="small text-secondary mt-2 mb-2">{{ answered }} / {{ all_questions|length }} <span {{ bilingual('answered', 'respondidas') }}>answered</span></p>
+      {% if first_missing != 'complete' %}<a class="managed-resume-link" href="{{ url_for('questionnaire', case_id=case.id, q=first_missing) }}" {{ bilingual('Continue unanswered questions', 'Continuar preguntas sin responder') }}>Continue unanswered questions</a>{% endif %}
+    </div>
+    <nav class="managed-question-nav" aria-label="Questions">
+      {% for group in all_questions|groupby('page') %}
+      <details {% if current_question and current_question.page == group.grouper %}open{% endif %}>
+        <summary><span {{ bilingual(group.list[0].section_en, group.list[0].section_es) }}>{{ group.list[0].section_en }}</span><small>{{ group.list|selectattr('value')|list|length }}/{{ group.list|length }}</small></summary>
+        {% for question in group.list %}
+        <a class="managed-question-link {{ 'is-answered' if question.value else '' }}" href="{{ url_for('questionnaire', case_id=case.id, q=question.key) }}" {% if current_question and current_question.id == question.id %}aria-current="step"{% endif %}>
+          <span class="managed-answer-status" aria-hidden="true"></span>
+          <span {{ bilingual(question.prompt_en, question.prompt_es) }}>{{ question.prompt_en }}</span>
+          <span class="visually-hidden" {{ bilingual('Answered' if question.value else 'Unanswered', 'Respondida' if question.value else 'Sin responder') }}>{{ 'Answered' if question.value else 'Unanswered' }}</span>
+        </a>
+        {% endfor %}
+      </details>
+      {% endfor %}
+      <a class="managed-question-link" href="{{ url_for('questionnaire', case_id=case.id, q='complete') }}" {% if not current_question %}aria-current="step"{% endif %}><span {{ bilingual('Finish and send', 'Finalizar y enviar') }}>Finish and send</span></a>
+    </nav>
+  </aside>
+  <section class="managed-current-question">
+    <form method="post" action="{{ url_for('questionnaire', case_id=case.id, q=current_question.key if current_question else 'complete') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="jump_to" id="managed-jump-target">
+      {% if current_question %}
+        <p class="text-secondary"><span {{ bilingual('Question', 'Pregunta') }}>Question</span> {{ current_index }} <span {{ bilingual('of', 'de') }}>of</span> {{ all_questions|length }}</p>
+        {% with question=current_question %}{% include '_managed_answer.html' %}{% endwith %}
+        <div class="managed-question-actions">
+          {% if current_index > 1 %}<button class="btn btn-outline-secondary" name="action" value="back" {{ bilingual('Back', 'Atrás') }}>Back</button>{% endif %}
+          <button class="btn btn-primary" name="action" value="next" {{ bilingual('Save and continue', 'Guardar y continuar') }}>Save and continue</button>
+          <button class="btn btn-outline-secondary" name="action" value="exit" {{ bilingual('Save and exit', 'Guardar y salir') }}>Save and exit</button>
+        </div>
+      {% else %}
+        <h2 class="h4" {{ bilingual('Send your answers for review', 'Enviar sus respuestas para revisión') }}>Send your answers for review</h2>
+        <p>{{ answered }} / {{ all_questions|length }} <span {{ bilingual('questions answered', 'preguntas respondidas') }}>questions answered</span></p>
+        <div class="managed-question-actions"><button class="btn btn-outline-secondary" name="action" value="back" {{ bilingual('Back', 'Atrás') }}>Back</button><button class="btn btn-primary" name="action" value="submit" {{ bilingual('Send for review', 'Enviar para revisión') }}>Send for review</button><button class="btn btn-outline-secondary" name="action" value="exit" {{ bilingual('Save and exit', 'Guardar y salir') }}>Save and exit</button></div>
+      {% endif %}
+      <button type="submit" name="action" value="jump" id="managed-jump-submit" hidden></button>
+    </form>
+  </section>
+</div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}">{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=single-question"><script>
+  const activeQuestion = document.querySelector('.managed-question-nav [aria-current="step"]');
+  if (activeQuestion) activeQuestion.scrollIntoView({block: 'nearest'});
+  const answerForm = document.querySelector('.managed-current-question form');
+  document.querySelectorAll('.managed-question-nav a, .managed-resume-link').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      document.getElementById('managed-jump-target').value = new URL(link.href).searchParams.get('q');
+      answerForm.requestSubmit(document.getElementById('managed-jump-submit'));
+    });
+  });
+</script>{% endblock %}
