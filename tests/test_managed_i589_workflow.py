@@ -143,6 +143,8 @@ class WorkflowTest(unittest.TestCase):
     def test_overflow_history_group_and_reduced_progress(self):
         self.set_answers({}, {'residences': '6', 'schools': '5', 'jobs': '4', 'siblings': '5'})
         steps = self.steps()
+        self.assertEqual(next(q['prompt_es'] for q in steps if q['key'] == 'flow_residences'),
+                         '¿En cuántas direcciones ha vivido durante los últimos 5 años? Incluyendo la actual.')
         address = next(q for q in steps if q['key'] == 'flow_extra_residence_6_0')
         self.assertEqual(len(address['components']), 6)
         self.assertTrue({'flow_extra_school_5_0', 'flow_extra_job_4_0', 'flow_extra_sibling_5_0'} <= {q['key'] for q in steps})

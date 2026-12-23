@@ -22,7 +22,7 @@ def no(value):
 HELPERS = [
     ("mailing", 16, 1, "select", "Do you receive mail at a different address?", "¿Recibe su correo en una dirección diferente?", 0),
     ("entries", 35, 1, "number", "How many times have you entered the U.S. in total?", "¿Cuántas veces ha entrado a Estados Unidos en total?", 1),
-    ("residences", 196, 4, "number", "How many addresses have you lived at in the past 5 years? Include your current address.", "¿En cuántas direcciones ha vivido durante los últimos 5 años? Incluya la actual.", 1),
+    ("residences", 196, 4, "number", "How many addresses have you lived at in the past 5 years? Include your current address.", "¿En cuántas direcciones ha vivido durante los últimos 5 años? Incluyendo la actual.", 1),
     ("schools", 226, 4, "number", "How many schools have you attended?", "¿A cuántas escuelas ha asistido?", 0),
     ("jobs", 246, 4, "number", "How many jobs have you had in the past 5 years? Include your current job.", "¿Cuántos trabajos ha tenido durante los últimos 5 años? Incluya el actual.", 0),
     ("siblings", 266, 4, "number", "How many siblings do you have? Include those who have passed away.", "¿Cuántos hermanos tiene? Incluya a los que han fallecido.", 0),
