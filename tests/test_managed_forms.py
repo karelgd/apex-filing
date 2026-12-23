@@ -21,7 +21,8 @@ class ManagedFormsTest(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
         self.app.config['UPLOAD_FOLDER'] = self.folder.name
         with self.app.app_context():
-            install()
+            template = install()
+            self.assertEqual(template.label, 'i589 v.07.28.2026')
             client = db.session.get(Client, 1)
             client.set_password('client-test')
             client.agency.subscriptions.append(SubscriptionTool(name='Form Filler'))

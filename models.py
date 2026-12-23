@@ -69,6 +69,8 @@ class FormTemplate(db.Model):
 
     @property
     def label(self):
+        if self.code == "I-589-20260728":
+            return "i589 v.07.28.2026"
         return f"{self.code} - {self.name}"
 
 
