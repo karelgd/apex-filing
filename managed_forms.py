@@ -14,7 +14,7 @@ from pypdf.generic import NameObject
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
 from managed_i589_content import PAIRS, RESERVED, SECTIONS, address_title, choice_text, question_text
 from forms import US_STATES, normalize_us_phone
-from managed_i589_workflow import DATA_KEY, MAX_ROWS, Branches, apply_branches, workflow_specs
+from managed_i589_workflow import DATA_KEY, MAX_ROWS, SIBLING_FIELDS, Branches, apply_branches, workflow_specs
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -219,6 +219,28 @@ def client_steps(questions, workflow=None):
                        prompt_es="Por favor, complete sus lugares de trabajo de los últimos cinco años, comenzando por el actual o más reciente.",
                        value="complete" if all(q["value"].strip() for q in jobs) else "")
         result = [history if q is jobs[0] else q for q in result if q not in jobs or q is jobs[0]]
+    sibling_count = Branches(questions, workflow).count("siblings")
+    candidates = {q["key"]: q for q in questions + workflow_specs(questions, workflow)}
+    siblings = []
+    for row in range(1, sibling_count + 1):
+        keys = [f"i589_{n:03}" for n in SIBLING_FIELDS[row - 1]] if row <= 4 else [f"flow_extra_sibling_{row}_{column}" for column in range(4)]
+        siblings.extend(candidates[key] for key in keys)
+    if siblings:
+        labels = [("Full name", "Nombre completo"), ("City/town and country of birth", "Ciudad o pueblo y país de nacimiento"),
+                  ("Has this person passed away?", "¿Ha fallecido esta persona?"),
+                  ("Current location (city and country)", "Ubicación actual (ciudad y país)")]
+        blocks = []
+        for offset in range(0, len(siblings), 4):
+            fields = [dict(q, prompt_en=label[0], prompt_es=label[1], sibling_column=column)
+                      for column, (q, label) in enumerate(zip(siblings[offset:offset + 4], labels))]
+            complete = all(q["value"].strip() for q in fields[:3]) and (not fields[2]["value"].startswith("No") or bool(fields[3]["value"].strip()))
+            blocks.append(dict(number=offset // 4 + 1, components=fields, complete=complete))
+        history = dict(siblings[0], kind="siblings", blocks=blocks,
+                       components=[field for block in blocks for field in block["components"]],
+                       prompt_en="Please enter your siblings' information.",
+                       prompt_es="Por favor, complete la información de sus hermanos y hermanas.",
+                       value="complete" if all(block["complete"] for block in blocks) else "")
+        result = [history if q is siblings[0] else q for q in result if q not in siblings or q is siblings[0]]
     return result
 
 

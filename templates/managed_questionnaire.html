@@ -33,7 +33,9 @@
       {% if current_question %}
         {% if answer_error and not phone_error %}<div class="alert alert-danger" role="alert" {{ bilingual(answer_error.en, answer_error.es) }}>{{ answer_error.en }}</div>{% endif %}
         <p class="text-secondary"><span {{ bilingual('Question', 'Pregunta') }}>Question</span> {{ current_index }} <span {{ bilingual('of', 'de') }}>of</span> {{ all_questions|length }}</p>
-        {% if current_question.kind == 'work_history' %}
+        {% if current_question.kind == 'siblings' %}
+          {% include '_managed_siblings.html' %}
+        {% elif current_question.kind == 'work_history' %}
           {% include '_managed_work_history.html' %}
         {% elif current_question.kind == 'school_history' %}
           {% include '_managed_school_history.html' %}
@@ -59,7 +61,16 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=work-history"><script>
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=sibling-blocks"><script>
+  document.querySelectorAll('.managed-sibling-block').forEach((block) => {
+    const deceased = block.querySelector('[data-sibling-deceased] select');
+    const location = block.querySelector('[data-sibling-location]');
+    const updateLocation = () => {
+      location.hidden = !deceased.value.startsWith('No') && (deceased.value.startsWith('Yes') || !location.querySelector('input').value.trim());
+    };
+    deceased.addEventListener('change', updateLocation);
+    updateLocation();
+  });
   const activeQuestion = document.querySelector('.managed-question-nav [aria-current="step"]');
   if (activeQuestion) activeQuestion.scrollIntoView({block: 'nearest'});
   const answerForm = document.querySelector('.managed-current-question form');

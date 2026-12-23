@@ -89,6 +89,12 @@ occupation and dates retain their original mappings; jobs beyond the three PDF
 rows use continuation pages. Zero jobs skips the page and old field links reopen
 the grouped page without clearing saved data.
 
+Siblings are collected on one page with one block per sibling, including deceased
+siblings. Location appears inline when No is selected for deceased, without an
+extra navigation step. Full names, birthplaces and deceased flags retain their
+individual mappings; locations for deceased siblings stay out of the PDF. Extra
+siblings use continuation pages, and zero siblings skips the grouped page.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

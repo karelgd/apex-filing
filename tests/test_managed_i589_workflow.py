@@ -155,7 +155,9 @@ class WorkflowTest(unittest.TestCase):
         jobs = next(q for q in steps if q['key'] == 'i589_246')
         self.assertEqual(len(jobs['blocks']), 4)
         self.assertEqual(jobs['blocks'][3]['components'][0]['key'], 'flow_extra_job_4_0')
-        self.assertIn('flow_extra_sibling_5_0', {q['key'] for q in steps})
+        siblings = next(q for q in steps if q['key'] == 'i589_266')
+        self.assertEqual(len(siblings['blocks']), 5)
+        self.assertEqual(siblings['blocks'][4]['components'][0]['key'], 'flow_extra_sibling_5_0')
         payload = {f'question_{q["id"]}': value for q, value in zip(address['components'], ['OVERFLOW STREET', 'CITY', 'STATE', 'USA', '01/20', '01/21'])}
         self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+address['key'], data={**payload, 'action': 'exit'}).status_code, 302)
         page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+address['key']).data, 'html.parser')
@@ -305,6 +307,67 @@ class WorkflowTest(unittest.TestCase):
         with self.app.app_context():
             case = db.session.get(Case, 20)
             self.assertEqual(workflow_values(case)['extra_job_4_0'], 'EXTRAEMPLOYER')
+            self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
+
+    def test_siblings_share_page_and_keep_deceased_location_out_of_pdf(self):
+        self.set_answers({}, {'siblings': '3'})
+        siblings = next(q for q in self.steps() if q['key'] == 'i589_266')
+        self.assertEqual(siblings['kind'], 'siblings')
+        self.assertEqual(len(siblings['blocks']), 3)
+        self.assertEqual(len(siblings['components']), 12)
+        self.assertFalse({'i589_270', 'i589_274'} & {q['key'] for q in self.steps()})
+        payload = {}
+        for index, block in enumerate(siblings['blocks'], 1):
+            values = [f'SIBLING{index}', 'CUBA', 'Yes' if index == 2 else 'No', 'DORMANT' if index == 2 else 'MIAMI']
+            payload.update({f'question_{q["id"]}': value for q, value in zip(block['components'], values)})
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q=i589_266', data={**payload, 'action': 'exit'}).status_code, 302)
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_274').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-sibling-block')), 3)
+        self.assertEqual(page.select('.managed-sibling-block')[1].select_one('option[selected]')['value'], 'Yes')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for index, block in enumerate(siblings['blocks'], 1):
+                self.assertEqual(fields[block['components'][0]['fields'][0]]['/V'], f'SIBLING{index}')
+            self.assertEqual(fields[siblings['blocks'][1]['components'][3]['fields'][0]].get('/V', ''), '')
+            self.assertEqual(fields[siblings['blocks'][0]['components'][3]['fields'][0]]['/V'], 'MIAMI')
+            self.assertEqual(fields[siblings['blocks'][2]['components'][3]['fields'][0]]['/V'], 'MIAMI')
+            self.assertTrue(next(q['value'] for q in client_steps(questions_and_answers(case, client=True), workflow_values(case)) if q['key'] == 'i589_266'))
+        deceased = siblings['blocks'][2]['components'][2]
+        self.assertEqual(deceased['key'], 'i589_277')
+        self.client.post('/client/cases/20/questionnaire?q=i589_266', data={f'question_{deceased["id"]}': 'Yes', 'action': 'exit'})
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            self.assertEqual(fields[siblings['blocks'][2]['components'][3]['fields'][0]].get('/V', ''), '')
+            self.assertNotEqual(str(fields[next(c['field'] for c in deceased['choices'] if c['label'] == 'Yes')]['/V']), '/Off')
+        self.client.post('/client/cases/20/questionnaire?q=flow_siblings', data={'question_flow_siblings': '1', 'action': 'next'})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_266').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-sibling-block')), 1)
+        self.assertEqual(page.select_one('.managed-sibling-block input')['value'], 'SIBLING1')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            raw = next(q for q in questions_and_answers(case) if q['key'] == 'i589_270')
+            self.assertEqual(raw['value'], 'SIBLING2')
+            self.assertEqual(PdfReader(BytesIO(render_pdf(case))).get_fields()[raw['fields'][0]].get('/V', ''), '')
+
+    def test_fifth_sibling_is_in_same_page_and_continuation_zero_skips_page(self):
+        self.set_answers({}, {'siblings': '5'})
+        siblings = next(q for q in self.steps() if q['key'] == 'i589_266')
+        fields = siblings['blocks'][4]['components']
+        payload = {f'question_{q["id"]}': value for q, value in zip(fields, ['EXTRASIBLING', 'CUBA', 'No', 'MIAMI'])}
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+fields[0]['key'], data={**payload, 'action': 'exit'}).status_code, 302)
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+fields[0]['key']).data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-sibling-block')), 5)
+        with self.app.app_context():
+            pdf = PdfReader(BytesIO(render_pdf(db.session.get(Case, 20))))
+            self.assertIn('EXTRASIBLING', ''.join(p.extract_text() for p in pdf.pages[12:]))
+        response = self.client.post('/client/cases/20/questionnaire?q=flow_siblings', data={'question_flow_siblings': '0', 'action': 'next'})
+        self.assertIn('q=i589_282', response.location)
+        self.assertFalse(any(q['kind'] == 'siblings' for q in self.steps()))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            self.assertEqual(workflow_values(case)['extra_sibling_5_0'], 'EXTRASIBLING')
             self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
 
     def test_persecution_country_decision_shares_address_page_and_reuses_pdf_values(self):

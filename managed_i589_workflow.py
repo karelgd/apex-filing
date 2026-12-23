@@ -38,6 +38,11 @@ REPEATERS = [
     ("sibling", 266, 4, 4, "siblings"), ("helper", 316, 2, 2, "helpers"),
 ]
 
+# Full name, birthplace, deceased flag, location. The third PDF row is reordered.
+SIBLING_FIELDS = [(266, 267, 268, 269), (270, 271, 272, 273),
+                  (274, 275, 277, 276), (278, 279, 280, 281)]
+FAMILY_LOCATION_CONTROLS = {261: 260, 265: 264, **{row[3]: row[2] for row in SIBLING_FIELDS}}
+
 
 class Branches:
     def __init__(self, questions, data):
@@ -135,8 +140,8 @@ class Branches:
                     return False
                 if row > self.count(count_key):
                     return False
-        if 258 <= number <= 281 and (number - 258) % 4 == 3:
-            value = self.answer(number - 1)
+        if number in FAMILY_LOCATION_CONTROLS:
+            value = self.answer(FAMILY_LOCATION_CONTROLS[number])
             return no(value) if value else bool(self.answer(number))
         followups = {289: 288, 291: 290, 293: 292, 295: 294, 296: 294, 297: 296,
                      299: 298, 301: 300, 306: 305, 308: 307, 310: 309, 312: 311}
