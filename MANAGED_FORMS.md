@@ -42,6 +42,13 @@ address step. Apartment and in-care-of fields are optional for progress tracking
 incomplete addresses can be saved and resumed. History rows retain country and
 province inputs for non-U.S. addresses.
 
+Question wording is maintained in English and Spanish independently from PDF
+field labels. Client prompts use direct questions rather than form-section
+prefixes. A phone step accepts one U.S. number and stores its area code and local
+number separately in the original answer records. Existing split values and old
+component links remain supported. Invalid phone input is shown with a bilingual
+inline error without overwriting saved answers.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

@@ -212,7 +212,7 @@ class ManagedFormsTest(unittest.TestCase):
         with self.app.app_context():
             flat = questions_and_answers(db.session.get(Case, 20), client=True)
             steps = client_steps(flat)
-            self.assertEqual(len(steps), len(flat) - 44)
+            self.assertEqual(len(steps), len(flat) - 46)
             address = next(q for q in steps if q['key'] == 'i589_009')
             mailing = next(q for q in steps if q['key'] == 'i589_016')
             self.assertEqual(len(address['components']), 5)
@@ -230,7 +230,7 @@ class ManagedFormsTest(unittest.TestCase):
             **payload, f'question_{forged["id"]}': 'Yes', 'action': 'exit'})
         self.assertEqual(response.status_code, 302)
         resumed = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
-        self.assertIsNotNone(resumed.select_one('.managed-current-question [name="question_%s"]' % next(q['id'] for q in flat if q['key'] == 'i589_014')))
+        self.assertIsNotNone(resumed.select_one('.managed-current-question [name="phone_%s"]' % next(q['id'] for q in flat if q['key'] == 'i589_014')))
         with self.app.app_context():
             case = db.session.get(Case, 20)
             self.assertIsNone(CaseAnswer.query.filter_by(case_id=20, question_id=forged['id']).first())
@@ -249,6 +249,52 @@ class ManagedFormsTest(unittest.TestCase):
             saved['managed_resume_20'] = 'i589_022'
         page = BeautifulSoup(client.get('/client/cases/20/questionnaire').data, 'html.parser')
         self.assertEqual(len(page.select('.managed-address [name^="question_"]')), 6)
+
+    def test_simple_questions_and_combined_phone_keep_pdf_components(self):
+        from bs4 import BeautifulSoup
+        from managed_forms import client_steps, questions_and_answers
+        client = self.app.test_client()
+        client.post('/login/client', data={'username': 'legacy', 'password': 'client-test'})
+        with self.app.app_context():
+            flat = questions_and_answers(db.session.get(Case, 20), client=True)
+            steps = client_steps(flat)
+            for step in steps:
+                self.assertFalse(step['prompt_en'].startswith(('Part ', 'Supplement ', 'Your spouse:', 'Child ', 'School ', 'Employment ')), step['key'])
+                self.assertFalse(step['prompt_es'].startswith(('Parte ', 'Suplemento ', 'Su cónyuge:', 'Hijo/a ', 'Escuela ', 'Empleo ')), step['key'])
+            phone = next(q for q in steps if q['key'] == 'i589_014')
+            self.assertEqual(phone['prompt_en'], 'What is your phone number?')
+            self.assertEqual(phone['prompt_es'], '¿Cuál es su número de teléfono?')
+            self.assertNotIn('i589_015', [q['key'] for q in steps])
+            self.assertIn('cónyuge', next(q for q in steps if q['key'] == 'i589_064')['prompt_es'])
+            self.assertNotIn('Part B', next(q for q in steps if q['key'] == 'i589_288')['prompt_en'])
+            for component, value in zip(phone['components'], ['305', '5550123']):
+                db.session.add(CaseAnswer(case_id=20, question_id=component['id'], answer_text=value))
+            db.session.commit()
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire?q=i589_015').data, 'html.parser')
+        self.assertEqual(page.select_one('input[type="tel"]')['value'], '3055550123')
+        self.assertEqual(len(page.select('input[type="tel"]')), 1)
+        response = client.post('/client/cases/20/questionnaire?q=i589_014', data={f'phone_{phone["id"]}': '+1 (305) 555-0456', 'action': 'exit'})
+        self.assertEqual(response.status_code, 302)
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for component, value in zip(phone['components'], ['305', '5550456']):
+                self.assertEqual(CaseAnswer.query.filter_by(case_id=20, question_id=component['id']).one().answer_text, value)
+                self.assertEqual(fields[component['fields'][0]]['/V'], value)
+        invalid = client.post('/client/cases/20/questionnaire?q=i589_014', data={f'phone_{phone["id"]}': '123', 'action': 'next'})
+        self.assertEqual(invalid.status_code, 400)
+        page = BeautifulSoup(invalid.data, 'html.parser')
+        self.assertEqual(page.select_one('input[type="tel"]')['value'], '123')
+        self.assertIsNotNone(page.select_one('[role="alert"][data-question-es]'))
+        with self.app.app_context():
+            self.assertEqual(CaseAnswer.query.filter_by(case_id=20, question_id=phone['components'][1]['id']).one().answer_text, '5550456')
+        # Already-open old forms still save one component without erasing the other.
+        client.post('/client/cases/20/questionnaire?q=i589_015', data={f'question_{phone["components"][1]["id"]}': '5550789', 'action': 'exit'})
+        page = BeautifulSoup(client.get('/client/cases/20/questionnaire?q=i589_014').data, 'html.parser')
+        self.assertEqual(page.select_one('input[type="tel"]')['value'], '3055550789')
+        client.post('/client/cases/20/questionnaire?q=i589_014', data={f'phone_{phone["id"]}': '', 'action': 'exit'})
+        with self.app.app_context():
+            self.assertTrue(all(not CaseAnswer.query.filter_by(case_id=20, question_id=c['id']).one().answer_text for c in phone['components']))
 
 
 if __name__=='__main__':

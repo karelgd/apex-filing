@@ -12,8 +12,8 @@ from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
-from managed_i589_content import PAIRS, RESERVED, SECTIONS, choice_text, question_text
-from forms import US_STATES
+from managed_i589_content import PAIRS, RESERVED, SECTIONS, address_title, choice_text, question_text
+from forms import US_STATES, normalize_us_phone
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
@@ -74,6 +74,8 @@ def questions_and_answers(case, client=False):
             if not item["value"] and saved.get(other.id) == "Yes":
                 item["value"] = "No"
         item["prompt_en"], item["prompt_es"] = question_text(item)
+        if not client and number in {14, 15, 17, 18}:
+            item["prompt_en"] = ("Phone area code" if number in {14, 17} else "Phone number without area code") + (" (mailing address)" if number in {17, 18} else "")
         item["section_en"], item["section_es"] = SECTIONS[spec["page"]]
         item["choices"] = [dict(choice, label_es=choice_text(choice["label"]),
                                 label_en=("Yes" if choice["label"].startswith("Yes") else "No" if choice["label"].startswith("No") else
@@ -84,22 +86,21 @@ def questions_and_answers(case, client=False):
 
 
 def client_steps(questions):
-    """Group address inputs for presentation only; retain individual answer/PDF keys."""
+    """Group related inputs for presentation only; retain individual answer/PDF keys."""
     address_fields = [
         ("Street address", "Dirección"), ("Apartment / unit (optional)", "Apartamento / unidad (opcional)"),
         ("City", "Ciudad"), ("State", "Estado"), ("ZIP code", "Código postal"),
     ]
     groups = [
         ([9, 10, 11, 12, 13], ("What is your current U.S. address?", "¿Cuál es su dirección actual en Estados Unidos?"), address_fields, {10}),
-        ([16, 19, 20, 21, 22, 23], ("Mailing address, if different", "Dirección postal, si es diferente"),
+        ([16, 19, 20, 21, 22, 23], ("Where do you receive mail, if different?", "¿Dónde recibe su correo, si es una dirección diferente?"),
          [("In care of (optional)", "A nombre de (opcional)"), *address_fields], {16, 20}),
     ]
     history_fields = [("Street address", "Dirección"), ("City / town", "Ciudad / pueblo"),
                       ("State / province / department", "Estado / provincia / departamento"), ("Country", "País"),
                       ("From (MM/YY)", "Desde (MM/AA)"), ("To (MM/YY, or Present)", "Hasta (MM/AA, o actualidad)")]
     for start in range(184, 226, 6):
-        source = next(q for q in questions if q["key"] == f"i589_{start:03}")
-        title = tuple(source[f"prompt_{lang}"].split(":", 1)[0] for lang in ("en", "es"))
+        title = address_title(start)
         groups.append((list(range(start, start + 6)), title, history_fields, set()))
     by_key = {q["key"]: q for q in questions}
     grouped, consumed = {}, set()
@@ -118,18 +119,40 @@ def client_steps(questions):
         complete = all(c["value"].strip() for c in components if not c["optional"])
         grouped[components[0]["key"]] = dict(components[0], kind="address", components=components,
                                              prompt_en=title[0], prompt_es=title[1], value="complete" if complete else "")
+    for first, last in ((14, 15), (17, 18)):
+        components = [by_key[f"i589_{number:03}"] for number in (first, last)]
+        value = "".join(c["value"].strip() for c in components)
+        grouped[components[0]["key"]] = dict(components[0], kind="phone", components=components,
+                                             phone_value=value, value="complete" if normalize_us_phone(value) else "")
+        consumed.update(c["key"] for c in components)
     return [grouped[q["key"]] if q["key"] in grouped else q for q in questions
             if q["key"] not in consumed or q["key"] in grouped]
 
 
+class PhoneAnswerError(ValueError):
+    pass
+
+
 def save_answers(case, questions):
+    submitted = request.form.copy()
+    for step in questions:
+        key = f"phone_{step['id']}"
+        if step["kind"] != "phone" or key not in submitted:
+            continue
+        value = submitted[key].strip()
+        normalized = normalize_us_phone(value) if value else ""
+        if value and not normalized:
+            raise PhoneAnswerError()
+        # The client enters one number; the PDF still needs area code and local number.
+        for component, part in zip(step["components"], (normalized[2:5], normalized[5:])):
+            submitted[f"question_{component['id']}"] = part
     questions = [component for q in questions for component in q.get("components", [q])]
     existing = {a.question_id: a for a in case.answers}
     for spec in questions:
         key = f"question_{spec['id']}"
-        if key not in request.form:
+        if key not in submitted:
             continue
-        value = request.form[key].strip()
+        value = submitted[key].strip()
         if len(value) > 30000:
             abort(400, description="An answer exceeds the 30,000-character limit.")
         if spec["choices"] and value and value not in [item["label"] for item in spec["choices"]]:
@@ -163,7 +186,13 @@ def client_questionnaire(case):
         # Accept already-open section forms from before the single-question release.
         legacy = not request.args.get("q") and request.args.get("section", type=int)
         posted_questions = [q for q in questions if q["page"] == legacy] if legacy else [current] if current else []
-        save_answers(case, posted_questions)
+        try:
+            save_answers(case, posted_questions)
+        except PhoneAnswerError:
+            for step in posted_questions:
+                if step["kind"] == "phone":
+                    step["phone_value"] = request.form.get(f"phone_{step['id']}", step["phone_value"])
+            return client_page(case, questions, current, index, first_missing, phone_error=True), 400
         action = request.form.get("action")
         jump = request.form.get("jump_to") if action == "jump" else None
         jump = aliases.get(jump, jump)
@@ -182,11 +211,16 @@ def client_questionnaire(case):
         target = jump if action == "jump" else keys[max(0, index-1)] if action == "back" else next_key
         session[resume_key] = target
         return redirect(url_for("questionnaire", case_id=case.id, q=target))
+    return client_page(case, questions, current, index, first_missing)
+
+
+def client_page(case, questions, current, index, first_missing, phone_error=False):
     answered = sum(bool(q["value"].strip()) for q in questions)
     percent = round(answered * 100 / max(1, len(questions)), 1)
     return render_template("managed_questionnaire.html", case=case, current_question=current,
                            all_questions=questions, current_index=index+1, first_missing=first_missing,
-                           answered=answered, percent=percent, states=US_STATES, edition=catalogue()["edition"])
+                           answered=answered, percent=percent, states=US_STATES, phone_error=phone_error,
+                           edition=catalogue()["edition"])
 
 
 def review(case, generate=False):

@@ -1,6 +1,9 @@
 <div class="managed-answer">
   <label class="form-label" for="answer-{{ question.id }}" {% if current_user.role == 'client' %}data-question-i18n data-question-en="{{ question.prompt_en }}" data-question-es="{{ question.prompt_es }}"{% endif %}>{{ question.prompt_en }}</label>
-  {% if question.kind == 'select' %}
+  {% if question.kind == 'phone' %}
+    <input type="tel" class="form-control {{ 'is-invalid' if phone_error else '' }}" id="answer-{{ question.id }}" name="phone_{{ question.id }}" value="{{ question.phone_value }}" maxlength="32" autocomplete="tel" placeholder="(305) 555-0123" {% if phone_error %}aria-invalid="true" aria-describedby="phone-error"{% endif %}>
+    {% if phone_error %}<div id="phone-error" class="invalid-feedback" role="alert" data-question-i18n data-question-en="Enter a valid U.S. phone number, for example (305) 555-0123." data-question-es="Ingrese un teléfono válido de Estados Unidos, por ejemplo (305) 555-0123.">Enter a valid U.S. phone number, for example (305) 555-0123.</div>{% endif %}
+  {% elif question.kind == 'select' %}
     <select class="form-select" id="answer-{{ question.id }}" name="question_{{ question.id }}">
       <option value="" {% if current_user.role == 'client' %}data-question-i18n data-question-en="Not answered" data-question-es="Sin responder"{% endif %}>Not answered</option>
       {% for choice in question.choices %}<option value="{{ choice.label }}" {% if question.value == choice.label %}selected{% endif %} {% if current_user.role == 'client' %}data-question-i18n data-question-en="{{ choice.label_en }}" data-question-es="{{ choice.label_es }}"{% endif %}>{{ choice.label_en }}</option>{% endfor %}

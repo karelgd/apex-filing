@@ -35,7 +35,7 @@ DIRECT = {
     32: ("Which statement describes your Immigration Court proceedings?", "¿Qué declaración describe sus procedimientos ante la Corte de Inmigración?"),
     33: ("When did you last leave your country? (MM/DD/YYYY)", "¿Cuándo salió por última vez de su país? (MM/DD/AAAA)"),
     34: ("What is your current I-94 number, if any?", "¿Cuál es su número I-94 actual, si tiene uno?"),
-    38: ("Most recent U.S. entry: when does your authorized status expire? (MM/DD/YYYY)", "Entrada más reciente a Estados Unidos: ¿cuándo vence su estatus autorizado? (MM/DD/AAAA)"),
+    38: ("When does your authorized stay expire? (MM/DD/YYYY)", "¿Cuándo vence su estadía autorizada? (MM/DD/AAAA)"),
     45: ("What is your passport number?", "¿Cuál es su número de pasaporte?"),
     46: ("Which country issued your last passport or travel document?", "¿Qué país emitió su último pasaporte o documento de viaje?"),
     47: ("When does your passport or travel document expire? (MM/DD/YYYY)", "¿Cuándo vence su pasaporte o documento de viaje? (MM/DD/AAAA)"),
@@ -46,25 +46,25 @@ DIRECT = {
     58: ("Are you unmarried?", "¿Actualmente no está casado/a?"),
     86: ("Do you have any children, regardless of age, location or marital status?", "¿Tiene hijos, independientemente de su edad, ubicación o estado civil?"),
     87: ("How many children do you have in total?", "¿Cuántos hijos tiene en total?"),
-    313: ("Print your complete name for the applicant declaration.", "Escriba su nombre completo para la declaración del solicitante."),
-    314: ("Write your name in your native alphabet.", "Escriba su nombre en su alfabeto nativo."),
+    313: ("What is your full name?", "¿Cuál es su nombre completo?"),
+    314: ("How do you write your name in your native alphabet?", "¿Cómo se escribe su nombre en su alfabeto nativo?"),
     315: ("Did your spouse, parent or children assist you in completing this application?", "¿Su cónyuge, padre, madre o hijos le ayudaron a completar esta solicitud?"),
-    316: ("First family member who helped: full name.", "Primer familiar que le ayudó: nombre completo."),
-    317: ("First family member who helped: relationship to you.", "Primer familiar que le ayudó: parentesco con usted."),
-    318: ("Second family member who helped: full name.", "Segundo familiar que le ayudó: nombre completo."),
-    319: ("Second family member who helped: relationship to you.", "Segundo familiar que le ayudó: parentesco con usted."),
+    316: ("What is the full name of the first relative who helped you?", "¿Cuál es el nombre completo del primer familiar que le ayudó?"),
+    317: ("How is the first person who helped you related to you?", "¿Qué parentesco tiene con usted el primer familiar que le ayudó?"),
+    318: ("What is the full name of the second relative who helped you?", "¿Cuál es el nombre completo del segundo familiar que le ayudó?"),
+    319: ("How is the second person who helped you related to you?", "¿Qué parentesco tiene con usted el segundo familiar que le ayudó?"),
     320: ("Did someone other than your spouse, parent or children prepare this application?", "¿Alguien que no sea su cónyuge, padre, madre o hijos preparó esta solicitud?"),
     321: ("Have you received a list of people who may assist with your asylum claim at little or no cost?", "¿Le han proporcionado una lista de personas que podrían ayudarle con su solicitud de asilo a bajo costo o gratis?"),
     322: ("Date of the applicant's signature (MM/DD/YYYY). Leave blank until signing.", "Fecha de la firma del solicitante (MM/DD/AAAA). Déjela en blanco hasta firmar."),
-    334: ("Supplement A: your A-Number, if any.", "Suplemento A: su número A, si tiene uno."),
-    335: ("Supplement A: date (MM/DD/YYYY).", "Suplemento A: fecha (MM/DD/AAAA)."),
-    336: ("Supplement A: applicant's full name.", "Suplemento A: nombre completo del solicitante."),
-    381: ("Supplement B: your A-Number, if any.", "Suplemento B: su número A, si tiene uno."),
-    382: ("Supplement B: date (MM/DD/YYYY).", "Suplemento B: fecha (MM/DD/AAAA)."),
-    383: ("Supplement B: applicant's full name.", "Suplemento B: nombre completo del solicitante."),
-    384: ("Supplement B: which part of the form does this information relate to?", "Suplemento B: ¿a qué parte del formulario corresponde esta información?"),
-    385: ("Supplement B: which question number does this information relate to?", "Suplemento B: ¿a qué número de pregunta corresponde esta información?"),
-    386: ("Supplement B: provide the additional information.", "Suplemento B: proporcione la información adicional."),
+    334: ("What is your A-Number, if any?", "¿Cuál es su número A, si tiene uno?"),
+    335: ("What is today's date? (MM/DD/YYYY)", "¿Cuál es la fecha de hoy? (MM/DD/AAAA)"),
+    336: ("What is your full name?", "¿Cuál es su nombre completo?"),
+    381: ("What is your A-Number, if any?", "¿Cuál es su número A, si tiene uno?"),
+    382: ("What is today's date? (MM/DD/YYYY)", "¿Cuál es la fecha de hoy? (MM/DD/AAAA)"),
+    383: ("What is your full name?", "¿Cuál es su nombre completo?"),
+    384: ("Which part of the form is your additional information about?", "¿A qué parte del formulario corresponde la información que desea agregar?"),
+    385: ("Which question number is your additional information about?", "¿A qué número de pregunta corresponde la información que desea agregar?"),
+    386: ("What additional information would you like to provide?", "¿Qué información adicional desea agregar?"),
 }
 
 NARRATIVE_ES = {
@@ -90,25 +90,75 @@ NARRATIVE_ES = {
     307: "Después de salir del país donde sufrió o teme sufrir daños, ¿regresó a ese país?",
     308: "Si respondió sí, describa detalladamente las circunstancias de cada visita: fechas, motivos y tiempo que permaneció en ese país.",
     309: "¿Está presentando esta solicitud más de un año después de su última llegada a Estados Unidos?",
-    310: "Si respondió sí, explique por qué no presentó la solicitud durante el primer año después de su llegada. Debe estar preparado/a para explicarlo en su entrevista o audiencia. Consulte las instrucciones del formulario, Parte 1, Sección V, Parte C, para orientación sobre cómo responder.",
+    310: "Si respondió sí, ¿por qué no presentó la solicitud durante el primer año después de llegar? Deberá explicar los motivos en su entrevista o audiencia.",
     311: "¿Usted o algún familiar incluido en esta solicitud ha cometido un delito o ha sido arrestado, acusado, condenado o sentenciado por algún delito en Estados Unidos?",
     312: "Si respondió sí, describa cada incidente: qué ocurrió y sus circunstancias, fechas, duración de la sentencia, lugar, duración de la detención o encarcelamiento, motivos de la detención o condena, cargos formales contra usted o los familiares incluidos y motivos de liberación. Adjunte documentos sobre los incidentes, si están disponibles, o explique por qué no lo están.",
 }
 
-ADDRESS = [("street number and name", "número y nombre de la calle"), ("apartment or unit", "apartamento o unidad"),
-           ("city", "ciudad"), ("state", "estado"), ("ZIP code", "código postal"),
-           ("telephone area code (first 3 digits)", "código de área del teléfono (primeros 3 dígitos)"),
-           ("telephone number (remaining 7 digits)", "número de teléfono (los otros 7 dígitos)")]
-for number, field in zip(range(9, 16), ADDRESS):
-    DIRECT[number] = (f"Your current U.S. residence: {field[0]}.", f"Su residencia actual en Estados Unidos: {field[1]}.")
-for number, field in zip(range(16, 24), [
-        ("in-care-of name, if applicable", "nombre de la persona a cuyo cuidado recibe correo, si corresponde"),
-        ADDRESS[5], ADDRESS[6], *ADDRESS[:5]]):
-    DIRECT[number] = (f"Mailing address, if different: {field[0]}.", f"Dirección postal, si es diferente: {field[1]}.")
+NARRATIVE_EN = {
+    288: "Have you, your family, close friends or colleagues ever been harmed, mistreated or threatened?",
+    289: "If yes, explain what happened, when it happened, who caused it, and why you believe it happened.",
+    290: "Do you fear harm or mistreatment if you return to your home country?",
+    291: "If yes, describe the harm you fear, who you believe would cause it, and why you believe it could happen.",
+    292: "Have you or your relatives ever been accused, charged, arrested, detained, questioned, convicted, sentenced or imprisoned outside the U.S., including for an immigration violation?",
+    293: "If yes, explain what happened and the reasons for each action.",
+    294: "Have you or your relatives ever belonged to or been associated with groups in your home country? Include political parties, student groups, unions, religious groups, military or paramilitary groups, civil patrols, guerrilla groups, ethnic groups, human rights groups, or the press or media, among others.",
+    295: "If yes, describe each person's participation, leadership or other positions, and how long they were involved in each group or activity.",
+    296: "Do you or your relatives still participate in any of those groups?",
+    297: "If yes, describe each person's current participation, leadership or other positions, and how long they have been involved in each group.",
+    298: "Are you afraid of being tortured in your home country or another country you could be returned to?",
+    299: "If yes, explain why you are afraid, the torture you fear, who would cause it, and why.",
+    300: "Have you, your spouse, children, parents or siblings ever applied to the U.S. government for refugee status, asylum or withholding of removal?",
+    301: "If yes, explain the decision and what happened to any status received. Were you included in a parent's or spouse's application? If so, give their A-Number. If an immigration judge or the Board of Immigration Appeals denied your asylum, describe any changes in your country or personal circumstances since the denial that may affect your eligibility.",
+    302: "After leaving the country you are seeking asylum from, did you, your spouse or your children now in the U.S. travel through or live in another country before entering the U.S.?",
+    303: "Have you, your spouse, children or other relatives, such as parents or siblings, ever applied for or received lawful status in another country, other than the one you are seeking asylum from?",
+    304: "If you answered yes about other countries, give each person's countries, length of stay, status, reasons for leaving, and whether they can return to live there lawfully. Did they apply for refugee status or asylum there? If not, explain why.",
+    305: "Have you, your spouse or your children ever ordered, encouraged, helped or otherwise participated in harming someone because of their race, religion, nationality, membership in a particular social group or political beliefs?",
+    306: "If yes, describe each incident and how you, your spouse or your children were involved.",
+    307: "After leaving the country where you were harmed or fear harm, did you return there?",
+    308: "If yes, describe each visit, including its dates, purpose, circumstances and how long you stayed.",
+    309: "Are you applying more than one year after your last arrival in the U.S.?",
+    310: "If yes, why did you not apply during your first year after arriving? Be prepared to explain the reasons at your interview or hearing.",
+    311: "Have you or any relative included in this application ever committed a crime or been arrested, charged, convicted or sentenced for a crime in the U.S.?",
+    312: "If yes, describe each incident: what happened and its circumstances, dates, location, sentence length, time detained or imprisoned, reasons for detention or conviction, formal charges, and reasons for release. Provide related documents if available, or explain why they are unavailable.",
+}
+
+ADDRESS = [("What is your street address?", "¿Cuál es su dirección?"),
+           ("What is your apartment or unit number, if any?", "¿Cuál es su número de apartamento o unidad, si tiene uno?"),
+           ("What city do you live in?", "¿En qué ciudad vive?"), ("What state do you live in?", "¿En qué estado vive?"),
+           ("What is your ZIP code?", "¿Cuál es su código postal?")]
+for number, text in zip(range(9, 14), ADDRESS):
+    DIRECT[number] = text
+for number, text in zip(range(19, 24), ADDRESS):
+    DIRECT[number] = text
+DIRECT.update({
+    14: ("What is your phone number?", "¿Cuál es su número de teléfono?"),
+    15: ("What are the last 7 digits of your phone number?", "¿Cuáles son los últimos 7 dígitos de su teléfono?"),
+    16: ("Whose name should appear on your mail, if not yours?", "¿A nombre de quién recibe su correo, si no es el suyo?"),
+    17: ("What phone number can we use for your mailing address, if different?", "¿Qué teléfono podemos usar para su dirección postal, si es diferente?"),
+    18: ("What are the last 7 digits of that phone number?", "¿Cuáles son los últimos 7 dígitos de ese teléfono?"),
+})
 for entry, indices in [(1, (35, 36, 37)), (2, (39, 40, 41)), (3, (42, 43, 44))]:
-    for number, field in zip(indices, [("entry date (MM/DD/YYYY)", "fecha de entrada (MM/DD/AAAA)"),
-                                       ("place of entry", "lugar de entrada"), ("status at entry", "estatus al entrar")]):
-        DIRECT[number] = (f"U.S. entry {entry} (most recent first): {field[0]}.", f"Entrada {entry} a Estados Unidos (la más reciente primero): {field[1]}.")
+    visit_en = ["most recent", "second-most-recent", "third-most-recent"][entry - 1]
+    visit_es = ["última", "penúltima", "antepenúltima"][entry - 1]
+    for number, text in zip(indices, [
+        (f"When was your {visit_en} entry to the U.S.? (MM/DD/YYYY)", f"¿Cuándo fue su {visit_es} entrada a Estados Unidos? (MM/DD/AAAA)"),
+        (f"Where did you enter the U.S. on your {visit_en} visit?", f"¿Por dónde entró a Estados Unidos en su {visit_es} visita?"),
+        (f"What immigration status did you have at your {visit_en} U.S. entry?", f"¿Con qué estatus migratorio hizo su {visit_es} entrada a Estados Unidos?"),
+    ]):
+        DIRECT[number] = text
+
+
+def address_title(start):
+    if start == 184:
+        return "Where did you last live before entering the U.S.?", "¿Dónde vivía antes de entrar a Estados Unidos?"
+    if start == 190:
+        return "What was your last address in the country where you fear persecution?", "¿Cuál fue su última dirección en el país donde teme persecución?"
+    row = (start - 196) // 6 + 1
+    if row == 1:
+        return "Where do you live now, and since when?", "¿Dónde vive actualmente y desde cuándo?"
+    return (f"What was your previous address ({row - 1}), within the past 5 years?",
+            f"¿Cuál fue su dirección anterior ({row - 1}), en los últimos 5 años?")
 
 
 def person_field(prompt):
@@ -146,6 +196,34 @@ def person_field(prompt):
     raise ValueError(f"Untranslated person question: {prompt}")
 
 
+def person_question(prompt, person):
+    field_en, field_es = person_field(prompt)
+    en, es = person
+    special = {
+        "date of marriage (MM/DD/YYYY)": ("When did you get married? (MM/DD/YYYY)", "¿Cuándo se casó? (MM/DD/AAAA)"),
+        "place of marriage": ("Where did you get married?", "¿Dónde se casó?"),
+        "in Immigration Court proceedings?": (f"Is {en} in Immigration Court proceedings?", f"¿Está {es} en procedimientos ante la Corte de Inmigración?"),
+        "if in the U.S., should this person be included in this application?": (f"If {en} is in the U.S., do you want to include them in this application?", f"Si {es} está en Estados Unidos, ¿desea incluirlo/a en esta solicitud?"),
+        "current location if outside the U.S.": (f"If {en} is outside the U.S., where are they now?", f"Si {es} está fuera de Estados Unidos, ¿dónde se encuentra?"),
+        "currently in the U.S.?": (f"Is {en} currently in the U.S.?", f"¿Se encuentra {es} en Estados Unidos?"),
+        "date of birth (MM/DD/YYYY)": (f"When was {en} born? (MM/DD/YYYY)", f"¿Cuándo nació {es}? (MM/DD/AAAA)"),
+        "city and country of birth": (f"In what city and country was {en} born?", f"¿En qué ciudad y país nació {es}?"),
+        "place of most recent U.S. entry": (f"Where did {en} last enter the U.S.?", f"¿Por dónde entró {es} a Estados Unidos por última vez?"),
+        "date of most recent U.S. entry (MM/DD/YYYY)": (f"When did {en} last enter the U.S.? (MM/DD/YYYY)", f"¿Cuándo entró {es} a Estados Unidos por última vez? (MM/DD/AAAA)"),
+        "status at last admission (visa type, if any)": (f"What immigration status did {en} have when last admitted to the U.S.? Include the visa type, if any.", f"¿Con qué estatus migratorio fue admitido/a {es} a Estados Unidos por última vez? Incluya el tipo de visa, si tenía una."),
+        "expiration of authorized stay, if any (MM/DD/YYYY)": (f"When does {en}'s authorized stay expire, if applicable? (MM/DD/YYYY)", f"¿Cuándo vence la estadía autorizada de {es}, si corresponde? (MM/DD/AAAA)"),
+        "date of previous U.S. arrival, if applicable (MM/DD/YYYY)": (f"If {en} previously visited the U.S., when did they arrive? (MM/DD/YYYY)", f"Si {es} visitó Estados Unidos anteriormente, ¿cuándo llegó? (MM/DD/AAAA)"),
+    }
+    if field_en in special:
+        return special[field_en]
+    article = "los" if field_en == "complete last names" else "la" if field_en in {
+        "nationality (citizenship)", "race, ethnic group or tribal group"} else "el"
+    plural = field_en == "complete last names"
+    return (f"What {'are' if plural else 'is'} {en}'s {field_en}?",
+            f"¿{'Cuáles son' if plural else 'Cuál es'} {article} {field_es.split(', si tiene uno')[0]} de {es}" +
+            (", si tiene uno" if ", si tiene uno" in field_es else "") + "?")
+
+
 def question_text(spec):
     number = int(spec["key"].split("_")[1])
     if number in DIRECT:
@@ -157,44 +235,53 @@ def question_text(spec):
         reason = reasons[number-282]
         return f"Is {reason[0]} a basis for your asylum or withholding-of-removal application?", f"¿Su solicitud de asilo o suspensión de remoción se basa en {reason[1]}?"
     if number in NARRATIVE_ES:
-        return spec["prompt"], NARRATIVE_ES[number]
+        return NARRATIVE_EN[number], NARRATIVE_ES[number]
     if 59 <= number <= 85 or 88 <= number <= 183 or 337 <= number <= 380:
         if number < 88:
-            role = ("Your spouse", "Su cónyuge")
+            role = ("your spouse", "su cónyuge")
         elif number <= 183:
             child = (number - 88) // 24 + 1
-            role = (f"Child {child}", f"Hijo/a {child}")
+            role = (f"your child ({child})", f"su hijo/a ({child})")
         else:
             child = 5 if number <= 358 else 6
-            role = (f"Additional child {child}", f"Hijo/a adicional {child}")
-        field = person_field(spec["prompt"])
-        return (f"{role[0]}: {field[0]}", f"{role[1]}: {field[1]}")
+            role = (f"your child ({child})", f"su hijo/a ({child})")
+        return person_question(spec["prompt"], role)
     if 184 <= number <= 225:
         first, count = (184, 2) if number < 196 else (196, 5)
         row, column = divmod(number - first, 6)
         fields = [("street number and name", "número y nombre de la calle"), ("city or town", "ciudad o pueblo"),
                   ("department, province or state", "departamento, provincia o estado"), ("country", "país"),
                   ("from date (MM/YY)", "fecha de inicio (MM/AA)"), ("to date (MM/YY)", "fecha de finalización (MM/AA)")]
-        role = (("Last address before entering the U.S." if row == 0 else "Last address in the country where you fear persecution"),
-                ("Última dirección antes de entrar a Estados Unidos" if row == 0 else "Última dirección en el país donde teme persecución")) if count == 2 else (
-                f"Residence {row+1} during the past 5 years (current first)", f"Residencia {row+1} de los últimos 5 años (la actual primero)")
+        role = address_title(first + row * 6)
         return tuple(f"{role[i]}: {fields[column][i]}." for i in (0, 1))
     if 226 <= number <= 257:
         school = number < 246
         row, column = divmod(number-(226 if school else 246), 5 if school else 4)
-        fields = [("school name", "nombre de la escuela"), ("type of school", "tipo de escuela"), ("school address", "dirección de la escuela"),
-                  ("attended from (MM/YY)", "asistió desde (MM/AA)"), ("attended until (MM/YY)", "asistió hasta (MM/AA)")] if school else [
-                  ("employer name and address", "nombre y dirección del empleador"), ("occupation", "ocupación"),
-                  ("from date (MM/YY)", "fecha de inicio (MM/AA)"), ("to date (MM/YY)", "fecha de finalización (MM/AA)")]
-        roles = (f"School {row+1} (most recent first)", f"Escuela {row+1} (la más reciente primero)") if school else (
-                f"Employment {row+1} in the past 5 years (current first)", f"Empleo {row+1} en los últimos 5 años (el actual primero)")
-        return tuple(f"{roles[i]}: {fields[column][i]}." for i in (0, 1))
+        number = row + 1
+        fields = [
+            (f"What is the name of school {number}? Start with the most recent.", f"¿Cómo se llama la escuela {number}? Comience por la más reciente."),
+            (f"What type of school is school {number}?", f"¿Qué tipo de escuela es la escuela {number}?"),
+            (f"What is the address of school {number}?", f"¿Cuál es la dirección de la escuela {number}?"),
+            (f"When did you start attending school {number}? (MM/YY)", f"¿Cuándo comenzó a estudiar en la escuela {number}? (MM/AA)"),
+            (f"When did you stop attending school {number}? (MM/YY)", f"¿Cuándo dejó de estudiar en la escuela {number}? (MM/AA)"),
+        ] if school else [
+            (f"Who was your employer for job {number} in the past 5 years, and what was their address? Start with your current or most recent job.", f"¿Cuál era el nombre y la dirección de su empleador en el trabajo {number} de los últimos 5 años? Comience por el actual o más reciente."),
+            (f"What did you do at job {number}?", f"¿A qué se dedicaba en el trabajo {number}?"),
+            (f"When did you start job {number}? (MM/YY)", f"¿Cuándo comenzó el trabajo {number}? (MM/AA)"),
+            (f"When did you leave job {number}? (MM/YY)", f"¿Cuándo terminó el trabajo {number}? (MM/AA)"),
+        ]
+        return fields[column]
     if 258 <= number <= 281:
         row = (number-258)//4
-        role = [("Your mother", "Su madre"), ("Your father", "Su padre")][row] if row < 2 else (f"Sibling {row-1}", f"Hermano/a {row-1}")
+        en, es = [("your mother", "su madre"), ("your father", "su padre")][row] if row < 2 else (f"your sibling ({row-1})", f"su hermano/a ({row-1})")
         prompt = spec["prompt"]
-        field = ("full name", "nombre completo") if "Full Name" in prompt else ("city/town and country of birth", "ciudad o pueblo y país de nacimiento") if "Birth" in prompt else ("is this person deceased?", "¿ha fallecido esta persona?") if "Check Deceased" in prompt else ("current location", "ubicación actual")
-        return tuple(f"{role[i]}: {field[i]}" for i in (0, 1))
+        if "Full Name" in prompt:
+            return f"What is {en}'s full name?", f"¿Cuál es el nombre completo de {es}?"
+        if "Birth" in prompt:
+            return f"In what city or town and country was {en} born?", f"¿En qué ciudad o pueblo y país nació {es}?"
+        if "Check Deceased" in prompt:
+            return f"Has {en} passed away?", f"¿Ha fallecido {es}?"
+        return f"Where does {en} live now?", f"¿Dónde vive {es} actualmente?"
     if not spec["client"] or number in RESERVED:
         return spec["prompt"], "Campo reservado para la agencia o el Gobierno."
     raise ValueError(f"Missing bilingual text: {spec['key']}")
