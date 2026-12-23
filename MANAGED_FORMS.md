@@ -83,6 +83,12 @@ the original answer/PDF fields. Schools beyond the four built-in rows use the
 existing continuation mechanism. Old school-field links resolve to this page;
 reducing the count preserves hidden answers and zero schools skips the page.
 
+Work history follows the same layout: one page with one workplace block per job
+reported for the last five years, current/most recent first. Employer/address,
+occupation and dates retain their original mappings; jobs beyond the three PDF
+rows use continuation pages. Zero jobs skips the page and old field links reopen
+the grouped page without clearing saved data.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

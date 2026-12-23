@@ -203,6 +203,22 @@ def client_steps(questions, workflow=None):
                        prompt_es="Por favor, complete las escuelas a las que ha asistido, comenzando por la más reciente.",
                        value="complete" if all(q["value"].strip() for q in schools) else "")
         result = [history if q is schools[0] else q for q in result if q not in schools or q is schools[0]]
+    jobs = [q for q in result if q.get("repeat_name") == "job" or
+            (q["key"].startswith("i589_") and 246 <= int(q["key"].split("_")[1]) <= 257)]
+    if jobs:
+        labels = [("Employer name and address", "Nombre y dirección del empleador"), ("Occupation", "Ocupación"),
+                  ("From (MM/YY)", "Desde (MM/AA)"), ("To (MM/YY, or Present)", "Hasta (MM/AA, o actualidad)")]
+        blocks = []
+        for offset in range(0, len(jobs), 4):
+            fields = [dict(q, prompt_en=label[0], prompt_es=label[1], work_column=column)
+                      for column, (q, label) in enumerate(zip(jobs[offset:offset + 4], labels))]
+            blocks.append(dict(number=offset // 4 + 1, components=fields))
+        history = dict(jobs[0], kind="work_history", blocks=blocks,
+                       components=[field for block in blocks for field in block["components"]],
+                       prompt_en="Please enter your workplaces during the past five years, starting with your current or most recent job.",
+                       prompt_es="Por favor, complete sus lugares de trabajo de los últimos cinco años, comenzando por el actual o más reciente.",
+                       value="complete" if all(q["value"].strip() for q in jobs) else "")
+        result = [history if q is jobs[0] else q for q in result if q not in jobs or q is jobs[0]]
     return result
 
 

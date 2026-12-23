@@ -152,7 +152,10 @@ class WorkflowTest(unittest.TestCase):
         schools = next(q for q in steps if q['key'] == 'i589_226')
         self.assertEqual(len(schools['blocks']), 5)
         self.assertEqual(schools['blocks'][4]['components'][0]['key'], 'flow_extra_school_5_0')
-        self.assertTrue({'flow_extra_job_4_0', 'flow_extra_sibling_5_0'} <= {q['key'] for q in steps})
+        jobs = next(q for q in steps if q['key'] == 'i589_246')
+        self.assertEqual(len(jobs['blocks']), 4)
+        self.assertEqual(jobs['blocks'][3]['components'][0]['key'], 'flow_extra_job_4_0')
+        self.assertIn('flow_extra_sibling_5_0', {q['key'] for q in steps})
         payload = {f'question_{q["id"]}': value for q, value in zip(address['components'], ['OVERFLOW STREET', 'CITY', 'STATE', 'USA', '01/20', '01/21'])}
         self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+address['key'], data={**payload, 'action': 'exit'}).status_code, 302)
         page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+address['key']).data, 'html.parser')
@@ -253,6 +256,55 @@ class WorkflowTest(unittest.TestCase):
         with self.app.app_context():
             case = db.session.get(Case, 20)
             self.assertEqual(workflow_values(case)['extra_school_5_0'], 'EXTRASCHOOL')
+            self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
+
+    def test_work_history_is_one_page_with_separate_pdf_fields_and_saved_answers(self):
+        self.set_answers({}, {'jobs': '3'})
+        work = next(q for q in self.steps() if q['key'] == 'i589_246')
+        self.assertEqual(work['kind'], 'work_history')
+        self.assertEqual(len(work['blocks']), 3)
+        self.assertEqual(len(work['components']), 12)
+        self.assertFalse({'i589_250', 'i589_254'} & {q['key'] for q in self.steps()})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_254').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-work-block')), 3)
+        self.assertIn('actual o más reciente', page.select_one('.managed-work-history h2')['data-question-es'])
+        payload = {}
+        for index, block in enumerate(work['blocks'], 1):
+            for field, value in zip(block['components'], [f'EMPLOYER{index}', 'Clerk', '01/20', '12/20']):
+                payload[f'question_{field["id"]}'] = value
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q=i589_246', data={**payload, 'action': 'exit'}).status_code, 302)
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for index, block in enumerate(work['blocks'], 1):
+                self.assertEqual(fields[block['components'][0]['fields'][0]]['/V'], f'EMPLOYER{index}')
+        self.client.post('/client/cases/20/questionnaire?q=flow_jobs', data={'question_flow_jobs': '1', 'action': 'next'})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_246').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-work-block')), 1)
+        self.assertEqual(page.select_one('.managed-work-block input')['value'], 'EMPLOYER1')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            raw = next(q for q in questions_and_answers(case) if q['key'] == 'i589_250')
+            self.assertEqual(raw['value'], 'EMPLOYER2')
+            self.assertEqual(PdfReader(BytesIO(render_pdf(case))).get_fields()[raw['fields'][0]].get('/V', ''), '')
+
+    def test_fourth_workplace_uses_same_page_and_continuation_zero_skips_page(self):
+        self.set_answers({}, {'jobs': '4'})
+        work = next(q for q in self.steps() if q['key'] == 'i589_246')
+        field = work['blocks'][3]['components'][0]
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+field['key'], data={f'question_{field["id"]}': 'EXTRAEMPLOYER', 'action': 'exit'}).status_code, 302)
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+field['key']).data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-work-block')), 4)
+        self.assertEqual(page.select('.managed-work-block')[-1].select_one('input')['value'], 'EXTRAEMPLOYER')
+        with self.app.app_context():
+            pdf = PdfReader(BytesIO(render_pdf(db.session.get(Case, 20))))
+            self.assertIn('EXTRAEMPLOYER', ''.join(p.extract_text() for p in pdf.pages[12:]))
+        response = self.client.post('/client/cases/20/questionnaire?q=flow_jobs', data={'question_flow_jobs': '0', 'action': 'next'})
+        self.assertIn('q=i589_258', response.location)
+        self.assertFalse(any(q['kind'] == 'work_history' for q in self.steps()))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            self.assertEqual(workflow_values(case)['extra_job_4_0'], 'EXTRAEMPLOYER')
             self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
 
     def test_persecution_country_decision_shares_address_page_and_reuses_pdf_values(self):
