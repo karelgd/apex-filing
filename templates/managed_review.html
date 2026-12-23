@@ -17,7 +17,7 @@
     </div>
   </form>
   <div class="managed-preview">
-    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,page_count+1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
+    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,(page_count|default(12))+1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
     <div class="managed-page-scroll"><img id="managed-page-image" src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled I-589 page 1"></div>
   </div>
 </div>
