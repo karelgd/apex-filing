@@ -149,7 +149,10 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(len(history['blocks']), 6)
         address = history['blocks'][5]
         self.assertEqual(len(address['components']), 6)
-        self.assertTrue({'flow_extra_school_5_0', 'flow_extra_job_4_0', 'flow_extra_sibling_5_0'} <= {q['key'] for q in steps})
+        schools = next(q for q in steps if q['key'] == 'i589_226')
+        self.assertEqual(len(schools['blocks']), 5)
+        self.assertEqual(schools['blocks'][4]['components'][0]['key'], 'flow_extra_school_5_0')
+        self.assertTrue({'flow_extra_job_4_0', 'flow_extra_sibling_5_0'} <= {q['key'] for q in steps})
         payload = {f'question_{q["id"]}': value for q, value in zip(address['components'], ['OVERFLOW STREET', 'CITY', 'STATE', 'USA', '01/20', '01/21'])}
         self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+address['key'], data={**payload, 'action': 'exit'}).status_code, 302)
         page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+address['key']).data, 'html.parser')
@@ -201,6 +204,56 @@ class WorkflowTest(unittest.TestCase):
             raw = next(q for q in questions_and_answers(case) if q['key'] == 'i589_202')
             self.assertEqual(raw['value'], 'STREET 2')
             self.assertEqual(PdfReader(BytesIO(render_pdf(case))).get_fields()[raw['fields'][0]].get('/V', ''), '')
+
+    def test_school_history_uses_one_page_and_preserves_individual_pdf_mappings(self):
+        self.set_answers({}, {'schools': '3'})
+        schools = next(q for q in self.steps() if q['key'] == 'i589_226')
+        self.assertEqual(schools['kind'], 'school_history')
+        self.assertEqual(len(schools['blocks']), 3)
+        self.assertEqual(len(schools['components']), 15)
+        self.assertFalse({'i589_231', 'i589_236'} & {q['key'] for q in self.steps()})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_236').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-school-block')), 3)
+        self.assertIn('comenzando por la más reciente', page.select_one('.managed-school-history h2')['data-question-es'])
+        payload = {}
+        for index, block in enumerate(schools['blocks'], 1):
+            for field, value in zip(block['components'], [f'SCHOOL{index}', 'HS', f'{index} Main Street', '01/10', '12/12']):
+                payload[f'question_{field["id"]}'] = value
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q=i589_226', data={**payload, 'action': 'exit'}).status_code, 302)
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for index, block in enumerate(schools['blocks'], 1):
+                self.assertEqual(fields[block['components'][0]['fields'][0]]['/V'], f'SCHOOL{index}')
+        self.client.post('/client/cases/20/questionnaire?q=flow_schools', data={'question_flow_schools': '1', 'action': 'next'})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_226').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-school-block')), 1)
+        self.assertEqual(page.select_one('.managed-school-block input')['value'], 'SCHOOL1')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            raw = next(q for q in questions_and_answers(case) if q['key'] == 'i589_231')
+            self.assertEqual(raw['value'], 'SCHOOL2')
+            self.assertEqual(PdfReader(BytesIO(render_pdf(case))).get_fields()[raw['fields'][0]].get('/V', ''), '')
+
+    def test_overflow_schools_share_page_and_zero_schools_skip_it(self):
+        self.set_answers({}, {'schools': '5'})
+        schools = next(q for q in self.steps() if q['key'] == 'i589_226')
+        field = schools['blocks'][4]['components'][0]
+        response = self.client.post('/client/cases/20/questionnaire?q='+field['key'], data={f'question_{field["id"]}': 'EXTRASCHOOL', 'action': 'exit'})
+        self.assertEqual(response.status_code, 302)
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+field['key']).data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-school-block')), 5)
+        self.assertEqual(page.select('.managed-school-block')[-1].select_one('input')['value'], 'EXTRASCHOOL')
+        with self.app.app_context():
+            pdf = PdfReader(BytesIO(render_pdf(db.session.get(Case, 20))))
+            self.assertIn('EXTRASCHOOL', ''.join(p.extract_text() for p in pdf.pages[12:]))
+        response = self.client.post('/client/cases/20/questionnaire?q=flow_schools', data={'question_flow_schools': '0', 'action': 'next'})
+        self.assertIn('q=flow_jobs', response.location)
+        self.assertFalse(any(q['kind'] == 'school_history' for q in self.steps()))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            self.assertEqual(workflow_values(case)['extra_school_5_0'], 'EXTRASCHOOL')
+            self.assertEqual(len(PdfReader(BytesIO(render_pdf(case))).pages), 12)
 
     def test_persecution_country_decision_shares_address_page_and_reuses_pdf_values(self):
         before = ['FIRST STREET', 'HAVANA', 'HAVANA', 'CUBA', '01/20', '02/21']

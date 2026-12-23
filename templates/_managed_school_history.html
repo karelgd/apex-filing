@@ -1,0 +1,13 @@
+<div class="managed-school-history">
+  <h2 {{ bilingual(current_question.prompt_en, current_question.prompt_es) }}>{{ current_question.prompt_en }}</h2>
+  {% for block in current_question.blocks %}
+  <fieldset class="managed-history-block managed-school-block">
+    <legend><span {{ bilingual('School', 'Escuela') }}>School</span> {{ block.number }}</legend>
+    <div class="managed-address-grid">
+      {% for question in block.components %}
+      <div class="{{ 'managed-address-wide' if question.school_column == 2 else '' }}">{% include '_managed_answer.html' %}</div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+</div>

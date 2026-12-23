@@ -48,5 +48,10 @@
 .managed-history-block { padding: 24px 0; border-top: 1px solid #d5dde3; }
 .managed-history-block .managed-address legend { font-size: 18px; margin-bottom: 20px; }
 .managed-address-number { font-size: 13px; font-weight: 700; color: #61717e; margin-bottom: 12px; }
+.managed-school-history h2 { font-size: 23px; line-height: 1.45; font-weight: 600; margin-bottom: 28px; }
+.managed-school-block { min-width: 0; }
+.managed-school-block legend { font-size: 18px; font-weight: 600; padding: 0; margin-bottom: 20px; }
+.managed-school-history .managed-answer { margin-bottom: 0; }
+.managed-current-question .managed-school-history .managed-answer label { font-size: 14px; margin-bottom: 8px; }
 @media (max-width: 500px) { .managed-address-grid { grid-template-columns: 1fr; gap: 16px; } .managed-address legend { font-size: 20px; } }
 @media (max-width: 700px) { .managed-client-layout { grid-template-columns: 1fr; gap: 20px; } .managed-client-sidebar { position: static; height: 260px; min-height: 0; } .managed-progress-head { padding: 12px 16px; } .managed-current-question { padding: 8px 0; } .managed-current-question .managed-answer label { font-size: 20px; } }

@@ -186,6 +186,23 @@ def client_steps(questions, workflow=None):
                        prompt_es="Por favor, complete las direcciones donde ha vivido en los últimos cinco años.",
                        value="complete" if all(block["value"] for block in blocks) else "")
         result = [history if q is addresses[0] else q for q in result if q not in addresses or q is addresses[0]]
+    schools = [q for q in result if q.get("repeat_name") == "school" or
+               (q["key"].startswith("i589_") and 226 <= int(q["key"].split("_")[1]) <= 245)]
+    if schools:
+        labels = [("School name", "Nombre de la escuela"), ("Type of school", "Tipo de escuela"),
+                  ("School address", "Dirección de la escuela"), ("From (MM/YY)", "Desde (MM/AA)"),
+                  ("To (MM/YY)", "Hasta (MM/AA)")]
+        blocks = []
+        for offset in range(0, len(schools), 5):
+            fields = [dict(q, prompt_en=label[0], prompt_es=label[1], school_column=column)
+                      for column, (q, label) in enumerate(zip(schools[offset:offset + 5], labels))]
+            blocks.append(dict(number=offset // 5 + 1, components=fields))
+        history = dict(schools[0], kind="school_history", blocks=blocks,
+                       components=[field for block in blocks for field in block["components"]],
+                       prompt_en="Please enter the schools you have attended, starting with the most recent.",
+                       prompt_es="Por favor, complete las escuelas a las que ha asistido, comenzando por la más reciente.",
+                       value="complete" if all(q["value"].strip() for q in schools) else "")
+        result = [history if q is schools[0] else q for q in result if q not in schools or q is schools[0]]
     return result
 
 

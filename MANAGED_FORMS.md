@@ -77,6 +77,12 @@ reuses that address in the persecution-country PDF boxes; No shows the separate
 address question. Previously saved separate-address answers remain dormant when
 Yes is selected, and return if the decision changes to No.
 
+School history also uses one client step with one block per school, ordered most
+recent first. Each block saves its name, type, address and attendance dates in
+the original answer/PDF fields. Schools beyond the four built-in rows use the
+existing continuation mechanism. Old school-field links resolve to this page;
+reducing the count preserves hidden answers and zero schools skips the page.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only
