@@ -22,6 +22,7 @@ def no(value):
 HELPERS = [
     ("mailing", 16, 1, "select", "Do you receive mail at a different address?", "¿Recibe su correo en una dirección diferente?", 0),
     ("entries", 35, 1, "number", "How many times have you entered the U.S. in total?", "¿Cuántas veces ha entrado a Estados Unidos en total?", 1),
+    ("persecution_country", 190, 4, "select", "Is this the country where you suffered persecution?", "¿Es en este país donde usted sufrió persecución?", 0),
     ("residences", 196, 4, "number", "How many addresses have you lived at in the past 5 years? Include your current address.", "¿En cuántas direcciones ha vivido durante los últimos 5 años? Incluyendo la actual.", 1),
     ("schools", 226, 4, "number", "How many schools have you attended?", "¿A cuántas escuelas ha asistido?", 0),
     ("jobs", 246, 4, "number", "How many jobs have you had in the past 5 years? Include your current job.", "¿Cuántos trabajos ha tenido durante los últimos 5 años? Incluya el actual.", 0),
@@ -105,6 +106,9 @@ class Branches:
             return yes(decision) if decision else any(self.answer(n) for n in range(16, 24))
         if 35 <= number <= 44:
             return self.count("entries") >= (1 if number <= 38 else 2 if number <= 41 else 3)
+        if 190 <= number <= 195:
+            decision = self.data.get("persecution_country", "")
+            return no(decision) if decision else any(self.answer(n) for n in range(190, 196))
         if 59 <= number <= 85:
             if not self.married():
                 return False

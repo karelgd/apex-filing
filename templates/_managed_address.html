@@ -1,7 +1,7 @@
 <fieldset class="managed-address">
   <legend {{ bilingual(current_question.prompt_en, current_question.prompt_es) }}>{{ current_question.prompt_en }}</legend>
   <div class="managed-address-grid">
-    {% for field in current_question.components %}
+    {% for field in current_question.address_components|default(current_question.components) %}
     <div class="managed-address-field {{ 'managed-address-wide' if field.autocomplete == 'address-line1' else '' }}">
       <label for="answer-{{ field.id }}" {{ bilingual(field.label_en, field.label_es) }}>{{ field.label_en }}</label>
       {% if field.state_select %}
@@ -16,4 +16,7 @@
     </div>
     {% endfor %}
   </div>
+  {% if current_question.followup %}
+  <div class="managed-address-followup">{% with question=current_question.followup %}{% include '_managed_answer.html' %}{% endwith %}</div>
+  {% endif %}
 </fieldset>

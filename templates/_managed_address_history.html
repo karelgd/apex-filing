@@ -1,0 +1,9 @@
+<div class="managed-address-history">
+  <h2 {{ bilingual(current_question.prompt_en, current_question.prompt_es) }}>{{ current_question.prompt_en }}</h2>
+  {% for block in current_question.blocks %}
+  <section class="managed-history-block">
+    <p class="managed-address-number"><span {{ bilingual('Address', 'Dirección') }}>Address</span> {{ block.address_number }}</p>
+    {% with current_question=block %}{% include '_managed_address.html' %}{% endwith %}
+  </section>
+  {% endfor %}
+</div>

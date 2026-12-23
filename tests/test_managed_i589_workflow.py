@@ -145,14 +145,16 @@ class WorkflowTest(unittest.TestCase):
         steps = self.steps()
         self.assertEqual(next(q['prompt_es'] for q in steps if q['key'] == 'flow_residences'),
                          '¿En cuántas direcciones ha vivido durante los últimos 5 años? Incluyendo la actual.')
-        address = next(q for q in steps if q['key'] == 'flow_extra_residence_6_0')
+        history = next(q for q in steps if q['key'] == 'i589_196')
+        self.assertEqual(len(history['blocks']), 6)
+        address = history['blocks'][5]
         self.assertEqual(len(address['components']), 6)
         self.assertTrue({'flow_extra_school_5_0', 'flow_extra_job_4_0', 'flow_extra_sibling_5_0'} <= {q['key'] for q in steps})
         payload = {f'question_{q["id"]}': value for q, value in zip(address['components'], ['OVERFLOW STREET', 'CITY', 'STATE', 'USA', '01/20', '01/21'])}
         self.assertEqual(self.client.post('/client/cases/20/questionnaire?q='+address['key'], data={**payload, 'action': 'exit'}).status_code, 302)
         page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q='+address['key']).data, 'html.parser')
-        self.assertEqual(len(page.select('.managed-address input')), 6)
-        self.assertEqual(page.select_one('.managed-address input')['value'], 'OVERFLOW STREET')
+        self.assertEqual(len(page.select('.managed-history-block')), 6)
+        self.assertEqual(page.select('.managed-history-block')[-1].select_one('input')['value'], 'OVERFLOW STREET')
         self.set_answers({}, {'residences': '1', 'schools': '0', 'jobs': '0', 'siblings': '0'})
         self.assertLess(len(self.steps()), len(steps))
 
@@ -166,6 +168,61 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(bad.status_code, 400)
         with self.app.app_context():
             self.assertNotIn('entries', workflow_values(db.session.get(Case, 20)))
+
+    def test_three_residences_share_one_page_and_keep_separate_pdf_fields(self):
+        self.set_answers({}, {'residences': '3'})
+        steps = self.steps()
+        history = next(q for q in steps if q['key'] == 'i589_196')
+        self.assertEqual(history['kind'], 'address_history')
+        self.assertEqual(len(history['blocks']), 3)
+        self.assertEqual(len(history['components']), 18)
+        self.assertFalse({'i589_202', 'i589_208'} & {q['key'] for q in steps})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_202').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-history-block')), 3)
+        self.assertIn('nuevamente su dirección actual', page.select_one('.managed-history-block legend')['data-question-es'])
+        payload = {}
+        for index, block in enumerate(history['blocks'], 1):
+            for field, value in zip(block['components'], [f'STREET {index}', f'CITY{index}', 'FL', 'USA', '01/20', '01/21']):
+                payload[f'question_{field["id"]}'] = value
+        self.assertEqual(self.client.post('/client/cases/20/questionnaire?q=i589_196', data={**payload, 'action': 'exit'}).status_code, 302)
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for index, block in enumerate(history['blocks'], 1):
+                self.assertEqual(fields[block['components'][0]['fields'][0]]['/V'], f'STREET {index}')
+            shown = client_steps(questions_and_answers(case, client=True), workflow_values(case))
+            self.assertTrue(next(q['value'] for q in shown if q['key'] == 'i589_196'))
+        self.client.post('/client/cases/20/questionnaire?q=flow_residences', data={'question_flow_residences': '1', 'action': 'next'})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_196').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-history-block')), 1)
+        self.assertEqual(page.select_one('.managed-history-block input')['value'], 'STREET 1')
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            raw = next(q for q in questions_and_answers(case) if q['key'] == 'i589_202')
+            self.assertEqual(raw['value'], 'STREET 2')
+            self.assertEqual(PdfReader(BytesIO(render_pdf(case))).get_fields()[raw['fields'][0]].get('/V', ''), '')
+
+    def test_persecution_country_decision_shares_address_page_and_reuses_pdf_values(self):
+        before = ['FIRST STREET', 'HAVANA', 'HAVANA', 'CUBA', '01/20', '02/21']
+        self.set_answers({**dict(zip(range(184, 190), before)), 190: 'SAVED OTHER STREET'}, {'residences': '1'})
+        page = BeautifulSoup(self.client.get('/client/cases/20/questionnaire?q=i589_184').data, 'html.parser')
+        self.assertEqual(len(page.select('.managed-address-grid input')), 6)
+        self.assertIsNotNone(page.select_one('.managed-address-followup select[name="question_flow_persecution_country"]'))
+        response = self.client.post('/client/cases/20/questionnaire?q=i589_184', data={'question_flow_persecution_country': 'Yes', 'action': 'next'})
+        self.assertIn('q=flow_residences', response.location)
+        self.assertFalse(any(q['key'] == 'i589_190' for q in self.steps()))
+        with self.app.app_context():
+            case = db.session.get(Case, 20)
+            specs = {q['key']: q for q in questions_and_answers(case)}
+            fields = PdfReader(BytesIO(render_pdf(case))).get_fields()
+            for number, value in zip(range(190, 196), before):
+                self.assertEqual(fields[specs[f'i589_{number:03}']['fields'][0]]['/V'], value)
+            self.assertEqual(specs['i589_190']['value'], 'SAVED OTHER STREET')
+        response = self.client.post('/client/cases/20/questionnaire?q=i589_184', data={'question_flow_persecution_country': 'No', 'action': 'next'})
+        self.assertIn('q=i589_190', response.location)
+        page = BeautifulSoup(self.client.get(response.location).data, 'html.parser')
+        self.assertEqual(page.select_one('legend')['data-question-es'], '¿Cuál es la dirección en el país donde teme persecución?')
+        self.assertEqual(page.select_one('.managed-address input')['value'], 'SAVED OTHER STREET')
 
 
 if __name__ == '__main__':

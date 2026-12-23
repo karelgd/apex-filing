@@ -68,6 +68,15 @@ entries, addresses, schools, jobs, siblings and helpers are included on labeled
 continuation pages after the PDF's built-in rows run out. The first six children
 and first three entries keep their existing official PDF mappings.
 
+The five-year residence history is one client step containing the requested
+number of address blocks, with the current address first. Every block retains
+its original individual answer IDs or overflow keys. Old address-row links and
+partially completed forms resolve to this combined step without clearing fields.
+The pre-U.S. address includes an inline persecution-country Yes/No question. Yes
+reuses that address in the persecution-country PDF boxes; No shows the separate
+address question. Previously saved separate-address answers remain dormant when
+Yes is selected, and return if the decision changes to No.
+
 ```bash
 cd ~/apex-filing
 git pull --ff-only

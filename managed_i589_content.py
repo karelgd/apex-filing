@@ -154,7 +154,7 @@ def address_title(start):
     if start == 184:
         return "Where did you, the applicant, last live before entering the U.S.?", "¿Dónde vivía usted antes de entrar a Estados Unidos?"
     if start == 190:
-        return "What was your last address in the country where you fear persecution?", "¿Cuál fue su última dirección en el país donde teme persecución?"
+        return "What is your address in the country where you fear persecution?", "¿Cuál es la dirección en el país donde teme persecución?"
     row = (start - 196) // 6 + 1
     if row == 1:
         return "Where do you live now, and since when?", "¿Dónde vive actualmente y desde cuándo?"

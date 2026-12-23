@@ -165,6 +165,27 @@ def client_steps(questions, workflow=None):
             en, es = address_title(196 + (step["repeat_row"] - 1) * 6)
             result.append(dict(step, kind="address", components=components, prompt_en=en, prompt_es=es,
                                value="complete" if all(q["value"].strip() for q in components) else ""))
+    # Keep the pre-entry address and its branching decision on the same screen.
+    country = next(q for q in result if q["key"] == "flow_persecution_country")
+    before_us = next(q for q in result if q["key"] == "i589_184")
+    before_us.update(address_components=before_us["components"], followup=country,
+                     components=before_us["components"] + [country],
+                     value="complete" if before_us["value"] and country["value"] else "")
+    result.remove(country)
+    addresses = [q for q in result if q["kind"] == "address" and
+                 (q.get("repeat_name") == "residence" or q["key"] in {f"i589_{n:03}" for n in range(196, 226, 6)})]
+    if addresses:
+        blocks = []
+        for index, address in enumerate(addresses, 1):
+            en, es = (("Please enter your current address again.", "Complete aquí nuevamente su dirección actual.") if index == 1 else
+                      ("Please enter another address where you have lived.", "Complete aquí otra de las direcciones donde ha vivido."))
+            blocks.append(dict(address, prompt_en=en, prompt_es=es, address_number=index))
+        history = dict(addresses[0], kind="address_history", blocks=blocks,
+                       components=[field for block in blocks for field in block["components"]],
+                       prompt_en="Please enter the addresses where you have lived during the past five years.",
+                       prompt_es="Por favor, complete las direcciones donde ha vivido en los últimos cinco años.",
+                       value="complete" if all(block["value"] for block in blocks) else "")
+        result = [history if q is addresses[0] else q for q in result if q not in addresses or q is addresses[0]]
     return result
 
 
@@ -342,6 +363,8 @@ def pdf_questions(case):
         number = int(spec["key"].split("_")[1])
         if not branches.active(spec):
             spec["value"] = ""
+        if 190 <= number <= 195 and data.get("persecution_country") == "Yes":
+            spec["value"] = values.get(f"i589_{number - 6:03}", "")
         if number == 58:
             spec["value"] = ("No" if branches.married() else "Yes") if branches.answer(25) else ""
         if number == 87 and branches.answer(86).startswith("I do not have any children"):
