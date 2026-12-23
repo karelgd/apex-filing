@@ -262,6 +262,9 @@ class ManagedFormsTest(unittest.TestCase):
     def test_simple_questions_and_combined_phone_keep_pdf_components(self):
         from bs4 import BeautifulSoup
         from managed_forms import client_steps, questions_and_answers
+        from managed_i589_content import address_title
+        self.assertEqual(address_title(184)[1], '¿Dónde vivía usted antes de entrar a Estados Unidos?')
+        self.assertIn('you, the applicant', address_title(184)[0])
         client = self.app.test_client()
         client.post('/login/client', data={'username': 'legacy', 'password': 'client-test'})
         with self.app.app_context():

@@ -152,7 +152,7 @@ for entry, indices in [(1, (35, 36, 37)), (2, (39, 40, 41)), (3, (42, 43, 44))]:
 
 def address_title(start):
     if start == 184:
-        return "Where did you last live before entering the U.S.?", "¿Dónde vivía antes de entrar a Estados Unidos?"
+        return "Where did you, the applicant, last live before entering the U.S.?", "¿Dónde vivía usted antes de entrar a Estados Unidos?"
     if start == 190:
         return "What was your last address in the country where you fear persecution?", "¿Cuál fue su última dirección en el país donde teme persecución?"
     row = (start - 196) // 6 + 1
