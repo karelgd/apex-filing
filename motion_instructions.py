@@ -4,6 +4,7 @@ from functools import wraps
 from hashlib import sha256
 from io import BytesIO
 import json
+import re
 from pathlib import Path
 import uuid
 from xml.sax.saxutils import escape
@@ -125,7 +126,7 @@ def form_context(agency_id, motion=None):
 
 
 def snapshot(motion, template):
-    return dict(template_id=template.id, version=template.version, title=template.title,
+    return dict(layout_version=2, template_id=template.id, version=template.version, title=template.title,
         disclaimer=template.disclaimer, steps=template.steps, closing=template.closing, warning=template.warning,
         judge=motion.immigration_judge, court=motion.immigration_court,
         court_address=motion.immigration_court_address or "", opla=motion.opla_office, opla_address=motion.opla_address or "")
@@ -133,6 +134,12 @@ def snapshot(motion, template):
 
 def fingerprint(data):
     return sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def instruction_judge_name(value):
+    name = re.sub(r"\s+[-\u2013\u2014]\s+.*\bImmigration Court\b.*$", "", value.strip(), flags=re.I)
+    name = re.sub(r"^(?:IJ\.?\s+|Hon(?:orable)?\.?\s+)+", "", name, flags=re.I)
+    return f"IJ {name}"
 
 
 def render_pdf(data):
@@ -143,7 +150,6 @@ def render_pdf(data):
         "body": ParagraphStyle("InstructionsBody", fontName="Helvetica", fontSize=10, leading=14, spaceAfter=7),
         "small": ParagraphStyle("InstructionsSmall", fontName="Helvetica", fontSize=9, leading=12, spaceAfter=12),
         "step": ParagraphStyle("InstructionsStep", fontName="Helvetica", fontSize=10, leading=14, leftIndent=21, firstLineIndent=-21, spaceAfter=7),
-        "label": ParagraphStyle("InstructionsLabel", fontName="Helvetica-Bold", fontSize=10, leading=14, textColor=colors.HexColor("#183f49"), spaceAfter=5),
         "destination": ParagraphStyle("InstructionsDestination", fontName="Helvetica", fontSize=11, leading=15, spaceAfter=12),
         "warning": ParagraphStyle("InstructionsWarning", fontName="Helvetica-Bold", fontSize=9, leading=12,
             borderColor=colors.HexColor("#9b3a26"), borderWidth=1, borderPadding=10, spaceBefore=12, spaceAfter=12),
@@ -154,11 +160,11 @@ def render_pdf(data):
     story.extend(p(f"{i}.  {text}", "step") for i, text in enumerate(data["steps"], 1))
     story.extend([Spacer(1, 6), p("De los dos paquetes, envíe uno a cada destino indicado:", "body")])
     destinations = []
-    for label, lines in (
-        ("CORTE / JUEZ", [data["judge"], data["court"], data["court_address"]]),
-        ("OPLA", [data["opla"], data["opla_address"]]),
+    for lines in (
+        [instruction_judge_name(data["judge"]), data["court_address"]],
+        [data["opla"], data["opla_address"]],
     ):
-        destinations.append([p(label, "label"), p("\n".join(line.strip() for line in lines if line.strip()), "destination")])
+        destinations.append([p("\n".join(line.strip() for line in lines if line.strip()), "destination")])
     table = Table([destinations], colWidths=[264, 264])
     table.setStyle(TableStyle([('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('BOX', (0, 0), (-1, -1), .5, colors.HexColor('#c9d5d9')),

@@ -10,7 +10,7 @@ from pypdf import PdfReader
 from test_client_tags import ClientTagsTest
 from models import Agency, AgencyPreparer, MotionDraft, MotionRespondent, MotionTemplate, SubscriptionTool, db
 from motion_instructions import (InstructionDefault, InstructionRevision, InstructionSelection, InstructionTemplate,
-                                 install, render_pdf, snapshot)
+                                 install, instruction_judge_name, render_pdf, snapshot)
 
 
 class MotionInstructionsTest(unittest.TestCase):
@@ -66,7 +66,7 @@ class MotionInstructionsTest(unittest.TestCase):
         self.assertIn('no-store', pdf.headers['Cache-Control'])
         reader = PdfReader(BytesIO(pdf.data))
         text = '\n'.join(p.extract_text() for p in reader.pages)
-        for expected in ('Hon. Test Judge', '10 Court Road', '20 Government Avenue', 'Example OPLA Office', 'NO ENVIAR ESTAS INSTRUCCIONES'):
+        for expected in ('IJ Test Judge', '10 Court Road', '20 Government Avenue', 'Example OPLA Office', 'NO ENVIAR ESTAS INSTRUCCIONES'):
             self.assertIn(expected, text)
         self.assertNotIn('Estas instrucciones solo tienen 1 hoja', text)
         self.assertIn(f'Página 1 de {len(reader.pages)}', text)
@@ -88,7 +88,7 @@ class MotionInstructionsTest(unittest.TestCase):
             immigration_judge='Hon. Updated Judge', opla_address='99 New Office Street\nOrlando, FL 32801'))
         updated = self.web.get(location + '/instructions.pdf').data
         text = '\n'.join(p.extract_text() for p in PdfReader(BytesIO(updated)).pages)
-        self.assertIn('Hon. Updated Judge', text)
+        self.assertIn('IJ Updated Judge', text)
         self.assertIn('99 New Office Street', text)
         self.assertNotIn('Hon. Test Judge', text)
         with self.app.app_context():
@@ -161,7 +161,7 @@ class MotionInstructionsTest(unittest.TestCase):
         with self.app.app_context():
             install(1)
             self.assertEqual(InstructionTemplate.query.filter_by(agency_id=1).count(), 8)
-            motion = MotionDraft(immigration_judge='Hon. Sample Judge', immigration_court='Example Court',
+            motion = MotionDraft(immigration_judge='Madeline Garcia - Miami Immigration Court', immigration_court='Miami Immigration Court - Miami, FL',
                 immigration_court_address='10 Court Road\nMiami, FL 33101', opla_office='Example OPLA',
                 opla_address='20 Office Road\nMiami, FL 33102')
             for item in InstructionTemplate.query.filter_by(agency_id=1):
@@ -171,6 +171,10 @@ class MotionInstructionsTest(unittest.TestCase):
                 text = '\n'.join(p.extract_text() for p in pdf.pages)
                 self.assertIn('10 Court Road', text)
                 self.assertIn('20 Office Road', text)
+                self.assertIn('IJ Madeline Garcia', text)
+                self.assertNotIn('Miami Immigration Court', text)
+                self.assertNotIn('CORTE / JUEZ', text)
+                self.assertNotIn('\nOPLA\n', text)
                 self.assertIn('NO ENVIAR ESTAS INSTRUCCIONES', text)
                 self.assertIn(f'Página {count} de {count}', text)
             item = db.session.get(InstructionTemplate, self.instruction_id)
@@ -182,6 +186,24 @@ class MotionInstructionsTest(unittest.TestCase):
             text = '\n'.join(p.extract_text() for p in PdfReader(BytesIO(content)).pages)
             self.assertIn('FINAL COURT LINE', text)
             self.assertIn('FINAL OPLA LINE', text)
+
+    def test_judge_prefix_and_old_layout_require_refresh(self):
+        for name in ('Madeline Garcia', 'IJ Madeline Garcia', 'Hon. Madeline Garcia',
+                     'Madeline Garcia - Miami Immigration Court'):
+            self.assertEqual(instruction_judge_name(name), 'IJ Madeline Garcia')
+        location = self.create()
+        with self.app.app_context():
+            from motion_instructions import fingerprint
+            revision = InstructionRevision.query.one()
+            old_snapshot = json.loads(revision.snapshot_json)
+            old_snapshot.pop('layout_version')
+            revision.snapshot_json = json.dumps(old_snapshot)
+            revision.fingerprint = fingerprint(old_snapshot)
+            db.session.commit()
+        self.assertIn(b'Update Instructions', self.web.get(location).data)
+        self.assertEqual(self.web.get(location + '/instructions.pdf').status_code, 409)
+        self.assertEqual(self.web.post(location + '/instructions/regenerate').status_code, 302)
+        self.assertEqual(self.web.get(location + '/instructions.pdf').status_code, 200)
 
     def test_missing_preview_file_can_be_regenerated_and_motion_delete_cleans_rows(self):
         location = self.create()
