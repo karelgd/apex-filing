@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex gap-3 flex-wrap align-items-start justify-content-between mb-4">
+  <h1 class="h3">Instruction Templates</h1>
+  <div class="d-flex gap-2"><a class="btn btn-primary" href="{{ url_for('instruction_template_edit') }}">Create Template</a><a class="btn btn-outline-secondary" href="{{ url_for('agency_motions') }}">Back</a></div>
+</div>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th>Template</th><th>Version</th><th>Updated</th><th></th></tr></thead><tbody>
+{% for item in templates %}<tr><td>{{ item.name }}</td><td>{{ item.version }}</td><td>{{ item.updated_at.strftime('%b %d, %Y') }}</td><td class="text-end"><a class="btn btn-outline-primary btn-sm" href="{{ url_for('instruction_template_edit', instruction_id=item.id) }}">Edit</a></td></tr>{% else %}<tr><td colspan="4">No instruction templates.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

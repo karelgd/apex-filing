@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="d-flex justify-content-between gap-3 mb-4"><h1 class="h3">{{ 'Edit' if template else 'Create' }} Instruction Template</h1><a class="btn btn-outline-secondary" href="{{ url_for('instruction_templates') }}">Back</a></div>
+{% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+<form method="post" style="max-width:960px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for key, label, rows in [('name', 'Template name', 0), ('title', 'PDF title', 0), ('disclaimer', 'Disclaimer', 3), ('steps', 'Instructions (one step per line)', 14), ('closing', 'Closing text', 5), ('warning', 'Client-only warning', 3)] %}
+  {% set saved = template.steps|join('\n') if template and key == 'steps' else template[key] if template else '' %}
+  <div class="mb-3"><label class="form-label" for="instruction-{{ key }}">{{ label }}</label>
+  {% if rows %}<textarea class="form-control" name="{{ key }}" id="instruction-{{ key }}" rows="{{ rows }}" maxlength="30000" required>{{ request.form.get(key, saved) }}</textarea>{% else %}<input class="form-control" name="{{ key }}" id="instruction-{{ key }}" value="{{ request.form.get(key, saved) }}" maxlength="{{ 180 if key == 'name' else 240 }}" required>{% endif %}</div>
+  {% endfor %}
+  <button class="btn btn-primary">Save Template</button>
+</form>
+{% endblock %}

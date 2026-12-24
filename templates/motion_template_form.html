@@ -24,6 +24,13 @@
     <label class="form-label">Motion content</label>
     <textarea class="form-control font-monospace" name="content" rows="20" required>{{ template.content if template else '' }}</textarea>
   </div>
+  {% if is_agency_owner() %}<div class="mb-3">
+    <label class="form-label" for="default-instructions">Default instruction template</label>
+    <select class="form-select" id="default-instructions" name="default_instruction_id">
+      <option value="">No default</option>
+      {% for item in instruction_templates %}<option value="{{ item.id }}" {% if default_instruction_id == item.id|string %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </div>{% endif %}
   <div class="text-secondary small mb-3">
     Optional placeholders: {% raw %}{{ alien_full_name }}, {{ alien_number }}, {{ respondents }}, {{ immigration_court }}, {{ immigration_judge }}, {{ opla_office }}, {{ lawyer_name }}, {{ law_firm_name }}, {{ today }}{% endraw %}.
   </div>

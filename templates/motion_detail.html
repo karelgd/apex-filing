@@ -1,13 +1,15 @@
 {% extends "base.html" %}
+{% from '_sidebar_icons.html' import sidebar_item %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
   <div>
     <h1 class="h3 mb-1">{{ motion.title }}</h1>
     <p class="text-secondary mb-0">{{ motion.immigration_court }} - {{ motion.immigration_judge }}</p>
   </div>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="{{ url_for('motion_edit', motion_id=motion.id) }}">Edit Motion</a>
     <a class="btn btn-primary" href="{{ url_for('motion_pdf', motion_id=motion.id) }}">Download PDF</a>
+    {% if instruction_template and not instructions_stale %}<a class="btn btn-outline-primary d-inline-flex align-items-center gap-2" href="{{ url_for('motion_instruction_pdf', motion_id=motion.id, download=1) }}">{{ sidebar_item('file-text', 'Download Instructions') }}</a>{% endif %}
     <a class="btn btn-outline-primary" href="{{ url_for('motion_download', motion_id=motion.id) }}">Download TXT</a>
     <a class="btn btn-outline-secondary" href="{{ url_for('agency_motions') }}">Back</a>
   </div>
@@ -35,9 +37,9 @@
         <dt>OPLA Office</dt>
         <dd>{{ motion.opla_office }}</dd>
         <dt>Immigration Court Address</dt>
-        <dd>{{ motion.immigration_court_address or 'N/A' }}</dd>
+        <dd style="white-space:pre-line">{{ motion.immigration_court_address or 'N/A' }}</dd>
         <dt>OPLA Address</dt>
-        <dd>{{ motion.opla_address or 'N/A' }}</dd>
+        <dd style="white-space:pre-line">{{ motion.opla_address or 'N/A' }}</dd>
         <dt>Lawyer</dt>
         <dd>{{ motion.lawyer_name or 'Pro Se' }}</dd>
         <dt>BAR Number</dt>
@@ -55,9 +57,25 @@
   </div>
   <div class="col-lg-8">
     <div class="card card-body">
-      <h2 class="h5">Generated Motion Draft</h2>
-      <pre class="motion-preview mb-0">{{ motion.rendered_content }}</pre>
+      <div class="nav nav-tabs mb-3" role="tablist" aria-label="Motion documents">
+        <button class="nav-link" id="motion-tab" type="button" role="tab" aria-controls="motion-panel">Motion</button>
+        <button class="nav-link" id="instructions-tab" type="button" role="tab" aria-controls="instructions-panel">Instructions</button>
+      </div>
+      <div id="motion-panel" role="tabpanel" aria-labelledby="motion-tab"><pre class="motion-preview mb-0">{{ motion.rendered_content }}</pre></div>
+      <div id="instructions-panel" role="tabpanel" aria-labelledby="instructions-tab" hidden>
+        {% if instruction_template %}
+          <p class="fw-semibold">{{ instruction_template.name }}</p>
+          {% if instructions_stale %}<p class="alert alert-warning">Instructions need to be updated to match the saved motion and current template.</p>
+          <form method="post" action="{{ url_for('motion_instruction_regenerate', motion_id=motion.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary">Update Instructions</button></form>
+          {% else %}
+            <div class="d-flex gap-3 align-items-center flex-wrap mb-3"><label for="instruction-page">PDF page</label><select class="form-select w-auto" id="instruction-page">{% for number in range(1, instruction_revision.page_count + 1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('motion_instruction_pdf', motion_id=motion.id) }}" target="_blank" rel="noopener">Open PDF</a></div>
+            <p id="instruction-preview-status" class="text-secondary" role="status" hidden>Loading preview...</p>
+            <img id="instruction-preview" data-src="{{ url_for('motion_instruction_page', motion_id=motion.id, page_number=1) }}" alt="Instructions page 1" style="display:block;width:100%;height:auto;border:1px solid #ccd4dd" hidden>
+          {% endif %}
+        {% else %}<p>No instruction template selected.</p><a class="btn btn-outline-primary" href="{{ url_for('motion_edit', motion_id=motion.id) }}#instruction-template">Select Instruction Template</a>{% endif %}
+      </div>
     </div>
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='motion_instructions.js') }}?v=1"></script>{% endblock %}

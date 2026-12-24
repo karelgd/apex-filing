@@ -3624,7 +3624,16 @@ def motion_template_for_agency(template_id, agency_id):
     return MotionTemplate.query.filter_by(id=template_id, agency_id=agency_id).first() or abort(404)
 
 
+def render_motion_template_response(template=None):
+    from motion_instructions import default_id, templates_for
+    selected = request.form.get("default_instruction_id") if "default_instruction_id" in request.form else (
+        default_id(template.id, current_user.agency.id) if template else None)
+    return render_template("motion_template_form.html", template=template,
+        instruction_templates=templates_for(current_user.agency.id), default_instruction_id=str(selected or ""))
+
+
 def render_motion_form_response(templates, lawyers, law_firms, references, motion=None):
+    from motion_instructions import form_context
     clients = Client.query.filter_by(agency_id=current_user.agency.id).order_by(
         Client.last_name, Client.first_name, Client.id
     ).all()
@@ -3655,6 +3664,7 @@ def render_motion_form_response(templates, lawyers, law_firms, references, motio
         law_firms=law_firms,
         motion=motion,
         client_options=client_options,
+        **form_context(current_user.agency.id, motion),
         **references,
     )
 
@@ -3767,6 +3777,8 @@ def agency_can_create_case_type(agency, case_type):
 
 def register_routes(app, csrf):
     import managed_forms
+    import motion_instructions
+    motion_instructions.register(app, agency_motion_required, agency_owner_required, can_use_motion_creation, motion_for_agency)
 
     @app.before_request
     def managed_form_library_guard():
@@ -4686,19 +4698,20 @@ def register_routes(app, csrf):
             content = request.form["content"].strip()
             if not name:
                 flash("Template name is required.", "danger")
-                return render_template("motion_template_form.html", template=None)
+                return render_motion_template_response()
             if not motion_title:
                 flash("Motion title is required.", "danger")
-                return render_template("motion_template_form.html", template=None)
+                return render_motion_template_response()
             if not content:
                 flash("Motion template content is required.", "danger")
-                return render_template("motion_template_form.html", template=None)
+                return render_motion_template_response()
             template = MotionTemplate(agency_id=agency.id, name=name, motion_title=motion_title, content=content)
             db.session.add(template)
+            motion_instructions.save_default(template, is_agency_owner())
             db.session.commit()
             flash("Motion template created.", "success")
             return redirect(url_for("agency_motions"))
-        return render_template("motion_template_form.html", template=None)
+        return render_motion_template_response()
 
     @app.route("/agency/tools/motions/templates/<int:template_id>/edit", methods=["GET", "POST"])
     @agency_motion_required
@@ -4714,17 +4727,18 @@ def register_routes(app, csrf):
             template.content = request.form["content"].strip()
             if not template.name:
                 flash("Template name is required.", "danger")
-                return render_template("motion_template_form.html", template=template)
+                return render_motion_template_response(template)
             if not template.motion_title:
                 flash("Motion title is required.", "danger")
-                return render_template("motion_template_form.html", template=template)
+                return render_motion_template_response(template)
             if not template.content:
                 flash("Motion template content is required.", "danger")
-                return render_template("motion_template_form.html", template=template)
+                return render_motion_template_response(template)
+            motion_instructions.save_default(template, is_agency_owner())
             db.session.commit()
             flash("Motion template updated.", "success")
             return redirect(url_for("agency_motions"))
-        return render_template("motion_template_form.html", template=template)
+        return render_motion_template_response(template)
 
     @app.route("/agency/tools/motions/templates/<int:template_id>/delete", methods=["POST"])
     @agency_motion_required
@@ -4762,6 +4776,8 @@ def register_routes(app, csrf):
                 db.session.rollback()
                 return render_motion_form_response(templates, lawyers, law_firms, references)
             db.session.add(motion)
+            db.session.flush()
+            motion_instructions.save_selection(motion)
             db.session.commit()
             flash("Motion created.", "success")
             return redirect(url_for("motion_detail", motion_id=motion.id))
@@ -4783,6 +4799,8 @@ def register_routes(app, csrf):
             if not update_motion_from_request(motion, agency):
                 db.session.rollback()
                 return render_motion_form_response(templates, lawyers, law_firms, references, motion=motion)
+            db.session.flush()
+            motion_instructions.save_selection(motion)
             db.session.commit()
             flash("Motion updated.", "success")
             return redirect(url_for("motion_detail", motion_id=motion.id))
@@ -4796,7 +4814,7 @@ def register_routes(app, csrf):
             flash("This feature is not included in your current membership.", "warning")
             return redirect(url_for("agency_dashboard"))
         motion = motion_for_agency(motion_id, agency.id)
-        return render_template("motion_detail.html", motion=motion)
+        return render_template("motion_detail.html", motion=motion, **motion_instructions.state(motion))
 
     @app.route("/agency/tools/motions/<int:motion_id>/download")
     @agency_motion_required

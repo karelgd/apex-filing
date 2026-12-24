@@ -28,10 +28,17 @@
     </div>
     <div>
       <label class="form-label">Template Motion</label>
-      <select class="form-select" name="template_id" required>
+      <select class="form-select" name="template_id" id="motion-template" required>
         {% for template in templates %}
           <option value="{{ template.id }}" {% if motion and motion.template_id == template.id %}selected{% endif %}>{{ template.display_name }}</option>
         {% endfor %}
+      </select>
+    </div>
+    <div class="mt-3">
+      <label class="form-label" for="instruction-template">Instruction template</label>
+      <select class="form-select" name="instruction_template_id" id="instruction-template">
+        <option value="">No instructions</option>
+        {% for item in instruction_templates %}<option value="{{ item.id }}" {% if instruction_selection_id == item.id|string %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
       </select>
     </div>
     <label class="motion-change-venue-toggle mt-3">
@@ -283,6 +290,12 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  const instructionDefaults = {{ instruction_defaults|tojson }};
+  document.getElementById('motion-template')?.addEventListener('change', (event) => {
+    document.getElementById('instruction-template').value = instructionDefaults[event.target.value] || '';
+  });
+</script>
 <script>
   const respondentClientOptions = {{ client_options|tojson }};
   const respondentList = document.getElementById("respondent-list");
