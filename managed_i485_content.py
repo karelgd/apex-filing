@@ -123,7 +123,7 @@ def schema():
     yesno('first_arrival','Was this your first time in the United States?','¿Fue esta su primera vez en Estados Unidos?',3,'Pt1Line13_YN')
     add('prior_entries','List earlier entries and departures, including dates, locations and status.','Indique entradas y salidas anteriores, con fechas, lugares y estatus.',kind='textarea',when={'first_arrival':'No'},supplement=(3,1,13))
     add('current_status','Current immigration status, if known (e.g., I-220A, bond, parole, etc.)','Estatus migratorio actual si lo conoce (Ej.: I-220A, fianza, parole, etc.)',(3,'Pt1Line14_Status[0]'),optional=True)
-    add('current_status_expiry','Current status expiration (if applicable, or D/S)','Vencimiento del estatus actual (si aplica, o D/S)',(3,'Pt1Line15_Date[0]'),optional=True)
+    add('current_status_expiry','Current status expiration (if applicable, or N/A)','Vencimiento del estatus actual (si aplica, o N/A)',(3,'Pt1Line15_Date[0]'),optional=True)
     yesno('crew_visa','Have you ever been issued a crewman visa?','¿Le han emitido una visa de tripulante?',3,'Pt1Line16_YN')
     yesno('crew_arrival','Did you last arrive as a vessel or aircraft crew member?','¿Entró por última vez como tripulante de barco o avión?',3,'Pt1Line17_YN')
     group('current_address','Your current U.S. address','Su dirección actual en Estados Unidos',3)
