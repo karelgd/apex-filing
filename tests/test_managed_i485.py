@@ -161,6 +161,16 @@ class I485CaaTest(unittest.TestCase):
             self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
             self.assertEqual(managed.answers(case)['race_WH'],'Yes')
 
+    def test_followups_do_not_request_available_documents(self):
+        self.put({'visa_denied':'Yes','court':'Yes','detained':'Yes','crime':'Yes'})
+        response=self.client.get('/client/cases/21/questionnaire?q=screening')
+        self.assertEqual(response.status_code,200)
+        self.assertNotIn('documentos disponibles'.encode(),response.data)
+        self.assertNotIn(b'available records',response.data)
+        for spec in schema()['questions']:
+            self.assertNotIn('documentos disponibles',spec['es'].lower())
+            self.assertNotIn('available records',spec['en'].lower())
+
     def test_detention_question_refers_to_asylum_application(self):
         response=self.client.get('/client/cases/21/questionnaire?q=screening')
         self.assertEqual(response.status_code,200)
