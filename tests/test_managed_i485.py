@@ -128,6 +128,18 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_child_i485_question_mentions_stepchildren_in_every_block(self):
+        self.put({'children_count':'3'})
+        response=self.client.get('/client/cases/21/questionnaire?q=children')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('¿Este hijo/hijastro solicita un I-485?'.encode(),response.data)
+        self.assertNotIn('¿Este hijo solicita con un I-485 separado?'.encode(),response.data)
+        specs=[q for q in schema()['questions'] if q['key'].startswith('child') and q['key'].endswith('_apply')]
+        self.assertEqual(len(specs),15)
+        for spec in specs:
+            self.assertEqual(spec['es'],'¿Este hijo/hijastro solicita un I-485?')
+            self.assertEqual(spec['en'],'Is this child/stepchild applying for an I-485?')
+
     def test_previous_marriage_is_yes_no_and_only_one_ex_spouse_is_used(self):
         page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=prior_marriages').data,'html.parser')
         gate=page.select_one('[data-key="married_more_than_once"]')
