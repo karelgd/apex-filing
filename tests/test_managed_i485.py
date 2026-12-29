@@ -161,6 +161,12 @@ class I485CaaTest(unittest.TestCase):
             self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
             self.assertEqual(managed.answers(case)['race_WH'],'Yes')
 
+    def test_organization_question_mentions_military_service(self):
+        response=self.client.get('/client/cases/21/questionnaire?q=organizations')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('(incluyendo servicio militar)'.encode(),response.data)
+        self.assertIn(b'(including military service)',response.data)
+
     def test_brown_eyes_display_as_pardos_without_changing_saved_value(self):
         self.put({'eyes':'Brown'})
         page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=biographic').data,'html.parser')
