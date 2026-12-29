@@ -113,7 +113,7 @@ def schema():
     next(choice for choice in entry['choices'] if choice['state']=='/11A')['en']='Admitted after inspection (e.g., Visa)'
     add('entry_details','Describe your entry and release documents (e.g., I-220A, bond, etc.). Do not guess your legal status.','Describa su entrada y los documentos de liberación (Ej.: I-220A, fianza, etc.). No adivine su estatus legal.',kind='textarea',when={'entry_type':['Other / unsure','Entered without admission or parole']},supplement=(2,1,11))
     add('admission_status','Admission classification as shown on your I-94 (e.g., CHP, DT, B2)','Clasificación de admisión como aparece en su documento I-94 (Ej.: CHP, DT, B2)',(2,'Pt1Line11_Admitted[0]'),when={'entry_type':'Admitted after inspection'},optional=True)
-    add('parole_status','Parole classification (as printed on your document)','Clasificación de parole (como aparece en su documento)',(2,'Pt1Line11_Paroled[0]'),when={'entry_type':'Paroled after inspection'},optional=True)
+    add('parole_status','Parole classification as shown on your parole document or I-94 (e.g., 212d5, CHP, DT, etc.)','Clasificación de parole como aparece en su documento de Parole o I-94 (Ej.: 212d5, CHP, DT, etc.)',(2,'Pt1Line11_Paroled[0]'),when={'entry_type':'Paroled after inspection'},optional=True)
     group('immigration','Immigration documents and history','Documentos e historial migratorio',3)
     yesno('has_i94','Were you issued an I-94?','¿Le emitieron un I-94?')
     for key,leaf,en,es in [('i94_last','P1Line12_FamilyName[0]','Last name(s) on I-94','Apellidos en el I-94'),('i94_first','P1Line13_GivenName[0]','First name on I-94','Primer nombre en el I-94'),
