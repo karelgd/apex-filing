@@ -161,6 +161,17 @@ class I485CaaTest(unittest.TestCase):
             self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
             self.assertEqual(managed.answers(case)['race_WH'],'Yes')
 
+    def test_brown_eyes_display_as_pardos_without_changing_saved_value(self):
+        self.put({'eyes':'Brown'})
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=biographic').data,'html.parser')
+        option=page.select_one('[data-key="eyes"] option[value="Brown"]')
+        self.assertEqual(option.get('data-question-es'),'Pardos')
+        self.assertTrue(option.has_attr('selected'))
+        with self.app.app_context():
+            values,_=managed.pdf_values(db.session.get(Case,21))
+            choice=next(c for q in schema()['questions'] if q['key']=='eyes' for c in q['choices'] if c['value']=='Brown')
+            self.assertEqual(values[choice['field']],'/BN')
+
     def test_biographic_section_title_refers_to_applicant(self):
         response=self.client.get('/client/cases/21/questionnaire?q=biographic')
         self.assertEqual(response.status_code,200)
