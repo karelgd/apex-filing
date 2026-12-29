@@ -351,7 +351,7 @@ def pdf_values(case):
             values[field['name']]=alien
     for choice in button_choices(2,'Pt1Line4_YN'):
         values[choice['field']]=choice['state'] if choice['value']==('Yes' if alien else 'No') else '/Off'
-    put(7,'Pt2Line3f_CB[0]','/3f0' if saved.get('caa_basis') else '/Off')
+    put(7,'Pt2Line3f_CB[0]','/3f0')
     if saved.get('entry_type')=='Other / unsure' and saved.get('entry_details'):
         put(2,'Pt1Line11_Other[0]','See Part 14. Additional Information.')
     for choice in button_choices(5,'Pt2Line2_CB',{'/1fA':('Principal','Principal'),'/1fB':('Derivative','Derivado')}):

@@ -128,6 +128,24 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_caa_category_is_staff_only_and_caa_box_is_always_selected(self):
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=caa').data,'html.parser')
+        self.assertIsNone(page.select_one('[data-key="caa_basis"]'))
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertNotIn('caa_basis',[q['key'] for q in managed.questions(case)])
+            self.assertIn('caa_basis',[q['key'] for q in managed.questions(case,staff=True)])
+            self.assertFalse(CaseQuestion.query.filter_by(case_type=CODE,field_key='caa_basis').one().client_visible)
+            values,_=managed.pdf_values(case)
+            self.assertEqual(values[pdf_field(7,'Pt2Line3f_CB[0]')['name']],'/3f0')
+        self.put({'caa_basis':'Spouse of qualifying Cuban applicant','principal_first':'SAVED PRINCIPAL'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['caa_basis'],'Spouse of qualifying Cuban applicant')
+            self.assertIn('principal_first',[q['key'] for q in managed.questions(case,staff=True)])
+            values,_=managed.pdf_values(case)
+            self.assertEqual(values[pdf_field(5,'Pt2Line2_GivenName[0]')['name']],'SAVED PRINCIPAL')
+
     def test_pdf_caa_alignment_explanations_overflow_and_no_example_data(self):
         self.put({'name_first':'SAMPLE','name_last':'TEST','alien':'123456789','caa_basis':'Cuban native or citizen',
             'has_ssn':'Yes','ssn':'123456789','weight':'150','detained':'Yes','detained_details':'Fictional detention details. '*100,

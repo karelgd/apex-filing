@@ -149,7 +149,7 @@ def schema():
     yesno('request_ssn','Would you like SSA to issue a Social Security card?','¿Desea que SSA le emita una tarjeta de Seguro Social?',4,'Pt1Line19_SSA_YN')
     yesno('ssa_consent','Do you authorize USCIS to share information with SSA for that card?','¿Autoriza a USCIS a compartir información con SSA para esa tarjeta?',4,'Pt1Line19_Consent_YN',when={'request_ssn':'Yes'})
     group('caa','Cuban Adjustment Act application','Solicitud bajo la Ley de Ajuste Cubano',5)
-    add('caa_basis','CAA basis (agency will review eligibility)','Base de la solicitud CAA (la oficina revisará la elegibilidad)',kind='select',choices=[dict(value=v,en=v,es=e) for v,e in [('Cuban native or citizen','Nacido en Cuba o ciudadano cubano'),('Spouse of qualifying Cuban applicant','Cónyuge de solicitante cubano'),('Child of qualifying Cuban applicant','Hijo de solicitante cubano')]])
+    add('caa_basis','CAA applicant category (agency review)','Categoría del solicitante CAA (revisión de la oficina)',kind='select',staff=True,choices=[dict(value=v,en=v,es=e) for v,e in [('Cuban native or citizen','Nacido en Cuba o ciudadano cubano'),('Spouse of qualifying Cuban applicant','Cónyuge de solicitante cubano'),('Child of qualifying Cuban applicant','Hijo de solicitante cubano')]])
     derivative={'caa_basis':['Spouse of qualifying Cuban applicant','Child of qualifying Cuban applicant']}
     names('principal',5,[f'Pt2Line2_{n}[0]' for n in ('FamilyName','GivenName','MiddleName')],when=derivative,block='Principal applicant / Solicitante principal')
     add('principal_dob','Principal applicant date of birth','Fecha de nacimiento del solicitante principal',(5,'Pt1Line2_DOB[0]'),when=derivative,format='date')
