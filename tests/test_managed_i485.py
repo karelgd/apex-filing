@@ -128,6 +128,37 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_spouse_section_saves_distinct_countries_without_duplicate_answers(self):
+        self.put({'marital_status':'Married','spouse_country':'USA'})
+        with self.app.app_context():
+            specs=schema()['questions']
+            self.assertEqual(len({q['key'] for q in specs}),len(specs))
+            group=next(g for g in managed.client_groups(db.session.get(Case,21)) if g['key']=='spouse')
+            self.assertEqual(len({q['id'] for q in group['questions']}),len(group['questions']))
+        data={f"question_{q['id']}":'' if q.get('optional') else q['choices'][0]['value'] if q['choices'] else 'X' for q in group['questions']}
+        for q in group['questions']:
+            if q.get('format')=='date':
+                data[f"question_{q['id']}"]='01/01/2020'
+        for key,value in {'spouse_birth_country':'Venezuela','spouse_country':'USA','spouse_state':'FL',
+                          'spouse_zip':'33130','spouse_first':'SAMPLE','spouse_last':'TEST'}.items():
+            data[f'question_{self.q(key)}']=value
+        data['action']='next'
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=spouse').data,'html.parser')
+        ids=[field.get('id') for field in page.select('[data-key]')]
+        self.assertEqual(len(ids),len(set(ids)))
+        for _ in range(2):
+            response=self.client.post('/client/cases/21/questionnaire?q=spouse',data=data)
+            self.assertEqual(response.status_code,302,BeautifulSoup(response.data,'html.parser').select_one('[role="alert"]'))
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            values=managed.answers(case)
+            self.assertEqual(values['spouse_birth_country'],'Venezuela')
+            self.assertEqual(values['spouse_country'],'USA')
+            self.assertEqual(CaseAnswer.query.filter_by(case_id=21,question_id=self.q('spouse_country')).count(),1)
+            pdf,_=managed.pdf_values(case)
+            self.assertEqual(pdf[pdf_field(10,'Pt6Line7_Country[0]')['name']],'Venezuela')
+            self.assertEqual(pdf[pdf_field(10,'P6Line8_Country[0]')['name']],'USA')
+
     def test_spouse_i485_question_uses_simplified_wording(self):
         self.put({'marital_status':'Married'})
         response=self.client.get('/client/cases/21/questionnaire?q=spouse')

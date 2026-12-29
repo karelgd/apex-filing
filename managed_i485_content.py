@@ -196,7 +196,7 @@ def schema():
     names('spouse',10,[f'Pt6Line4_{c}[0]' for c in ('FamilyName','GivenName','MiddleName')])
     add('spouse_alien','Spouse A-number (if any)','Número de extranjero del cónyuge (si tiene)',(10,'Pt6Line5_AlienNumber[0]'),format='alien',optional=True)
     add('spouse_dob','Spouse date of birth (MM/DD/YYYY)','Fecha de nacimiento del cónyuge (MM/DD/AAAA)',(10,'Pt5Line8_DateofBirth[1]'),format='date')
-    add('spouse_country','Spouse country of birth','País de nacimiento del cónyuge',(10,'Pt6Line7_Country[0]'))
+    add('spouse_birth_country','Spouse country of birth','País de nacimiento del cónyuge',(10,'Pt6Line7_Country[0]'))
     address('spouse',10,['Part6Line8_StreetName[0]','P6Line8_Number[0]','P6Line8_City[0]','P6Line8_Province[0]','P6Line8_PostalCode[0]','P6Line8_Country[0]'])
     for key,leaf,en,es in [('marriage_city','Pt6Line10_CityTownOfBirth[0]','Marriage city','Ciudad del matrimonio'),('marriage_state','Pt6Line10_State[0]','Marriage state / province','Estado / provincia del matrimonio'),('marriage_country','Pt6Line10_Country[0]','Marriage country','País del matrimonio'),('marriage_date','Pt5Line8_DateofBirth[2]','Marriage date (MM/DD/YYYY)','Fecha del matrimonio (MM/DD/AAAA)')]:
         add(key,en,es,(11,leaf))
@@ -276,4 +276,6 @@ def schema():
         questions.insert(questions.index(unit),inserted)
         selected_group['fields'].remove(inserted['key'])
         selected_group['fields'].insert(selected_group['fields'].index(unit['key']),inserted['key'])
+    if len({q['key'] for q in questions}) != len(questions):
+        raise ValueError('Managed I-485 question keys must be unique.')
     return dict(groups=groups,questions=questions)

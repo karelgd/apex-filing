@@ -237,6 +237,7 @@ def save(case,specs):
         answer=saved.get(spec['id']) or CaseAnswer(case_id=case.id,question_id=spec['id'])
         answer.answer_text=value
         db.session.add(answer)
+        saved[spec['id']]=answer
     db.session.flush()
     db.session.expire(case,['answers'])
     groups=client_groups(case)
