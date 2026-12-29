@@ -109,7 +109,7 @@ def schema():
     labels={'/11A':('Admitted after inspection','Admitido después de inspección'),'/11B':('Paroled after inspection','Recibí parole después de inspección'),
             '/11C':('Entered without admission or parole','Entré sin admisión ni parole'),'/11D':('Other / unsure','Otro / no estoy seguro')}
     add('entry_type','How were you processed when you arrived?','¿Cómo fue procesado al entrar?',kind='select',choices=button_choices(2,'Pt2Line11_CB',labels))
-    add('entry_details','Describe your entry and release documents. Do not guess your legal status.','Describa su entrada y los documentos de liberación. No adivine su estatus legal.',kind='textarea',when={'entry_type':['Other / unsure','Entered without admission or parole']},supplement=(2,1,11))
+    add('entry_details','Describe your entry and release documents (e.g., I-220A, bond, etc.). Do not guess your legal status.','Describa su entrada y los documentos de liberación (Ej.: I-220A, fianza, etc.). No adivine su estatus legal.',kind='textarea',when={'entry_type':['Other / unsure','Entered without admission or parole']},supplement=(2,1,11))
     add('admission_status','Admission classification (as printed on your document)','Clasificación de admisión (como aparece en su documento)',(2,'Pt1Line11_Admitted[0]'),when={'entry_type':'Admitted after inspection'},optional=True)
     add('parole_status','Parole classification (as printed on your document)','Clasificación de parole (como aparece en su documento)',(2,'Pt1Line11_Paroled[0]'),when={'entry_type':'Paroled after inspection'},optional=True)
     group('immigration','Immigration documents and history','Documentos e historial migratorio',3)
