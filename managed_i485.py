@@ -98,7 +98,7 @@ def install(retire_others=False):
         row.input_type = spec['kind']
         row.sort_order = index
         row.required = False
-        row.client_visible = not spec.get('staff')
+        row.client_visible = not (spec.get('staff') or spec.get('hidden'))
     if retire_others:
         FormTemplate.query.filter(FormTemplate.code.notin_([CODE,'I-589-20260728'])).update({'is_active':False},synchronize_session=False)
         existing = FormTemplate.query.filter_by(code='I-589-20260728').first()
@@ -111,6 +111,9 @@ def install(retire_others=False):
 def answers(case):
     records = {q.id:q.field_key for q in CaseQuestion.query.filter_by(case_type=CODE)}
     values = {records[a.question_id]:a.answer_text or '' for a in case.answers if a.question_id in records}
+    for spec in schema()['questions']:
+        if spec.get('hidden'):
+            values[spec['key']]=spec.get('default','')
     if 'address_total_count' in values:
         total=values['address_total_count']
         values['address_count']=str(max(0,int(total)-1)) if total.isdigit() else ''
@@ -125,6 +128,8 @@ def questions(case, staff=False):
     specs = schema()['questions'] + (staff_specs() if staff else [])
     result = []
     for spec in specs:
+        if spec.get('hidden'):
+            continue
         if not spec.get('staff') and not active(spec, values):
             continue
         if spec['key'] not in records:
@@ -148,7 +153,7 @@ def client_groups(case):
     for group in schema()['groups']:
         if not matches(group['when'],values):
             continue
-        specs = [q for q in schema()['questions'] if q['group']==group['key']]
+        specs = [q for q in schema()['questions'] if q['group']==group['key'] and not q.get('hidden')]
         if not any(matches(q['when'],values) for q in specs):
             continue
         fields = [dict(q,id=records[q['key']],value=values.get(q['key'], 'USA' if q['key'] in ('current_country','mail_country') else '')) for q in specs]

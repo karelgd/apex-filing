@@ -95,6 +95,20 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(case)
             self.assertEqual(values[pdf_field(4,'Pt1Line18_last5yrs_YN[0]')['name']],'/Y')
 
+    def test_foreign_address_gate_is_hidden_and_defaults_to_no(self):
+        self.put({'has_foreign_address':'Yes','foreign_street':'RETAINED OLD ADDRESS'})
+        response=self.client.get('/client/cases/21/questionnaire?q=history_count')
+        self.assertNotIn(f'question_{self.q("has_foreign_address")}'.encode(),response.data)
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['has_foreign_address'],'No')
+            self.assertNotIn('last_foreign',[g['key'] for g in managed.client_groups(case)])
+            values,_=managed.pdf_values(case)
+            self.assertNotIn(pdf_field(4,'Pt1Line18_RecentStreetName[0]')['name'],values)
+            record=CaseQuestion.query.filter_by(case_type=CODE,field_key='has_foreign_address').one()
+            self.assertFalse(record.client_visible)
+            self.assertEqual(CaseAnswer.query.filter_by(case_id=21,question_id=record.id).one().answer_text,'Yes')
+
     def test_pdf_caa_alignment_explanations_overflow_and_no_example_data(self):
         self.put({'name_first':'SAMPLE','name_last':'TEST','alien':'123456789','caa_basis':'Cuban native or citizen',
             'has_ssn':'Yes','ssn':'123456789','weight':'150','detained':'Yes','detained_details':'Fictional detention details. '*100,
