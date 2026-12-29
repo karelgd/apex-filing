@@ -137,6 +137,9 @@ class I485CaaTest(unittest.TestCase):
             self.assertNotIn('Ocupación / estudios',str(page))
             if group=='employment':
                 self.assertEqual([h.get('data-question-es') for h in page.select('.i485-block-title')],[f'Trabajo #{n}' for n in range(1,16)])
+            else:
+                self.assertIn('Último empleo fuera de Estados Unidos',str(page))
+                self.assertIn('Most recent job outside the United States',page.get_text())
         with self.app.app_context():
             case=db.session.get(Case,21)
             staff={q['key']:q for q in managed.questions(case,staff=True)}
