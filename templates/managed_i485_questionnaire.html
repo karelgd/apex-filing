@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% macro bi(en, es) %}data-question-i18n data-question-en="{{ en }}" data-question-es="{{ es }}"{% endmacro %}
+{% block content %}
+<h1 class="h3 mb-4">{{ label }} <span {{ bi('Questionnaire','Cuestionario') }}>Questionnaire</span></h1>
+<div class="managed-client-layout">
+  <aside class="managed-client-sidebar" aria-label="Questionnaire progress">
+    <div class="managed-progress-head">
+      <div class="d-flex justify-content-between mb-2"><strong {{ bi('Your progress','Su progreso') }}>Your progress</strong><strong>{{ percent }}%</strong></div>
+      <progress class="managed-client-progress" value="{{ percent }}" max="100" aria-label="{{ percent }}%">{{ percent }}%</progress>
+      {% if first_missing != 'complete' %}<a class="managed-resume-link" href="{{ url_for('questionnaire',case_id=case.id,q=first_missing) }}" {{ bi('Continue unanswered sections','Continuar secciones sin responder') }}>Continue unanswered sections</a>{% endif %}
+    </div>
+    <nav class="managed-question-nav" aria-label="Sections">
+      {% for group in groups %}<a class="managed-question-link {{ 'is-answered' if group.complete else '' }}" href="{{ url_for('questionnaire',case_id=case.id,q=group.key) }}" {% if current and current.key==group.key %}aria-current="step"{% endif %}><span class="managed-answer-status" aria-hidden="true"></span><span {{ bi(group.en,group.es) }}>{{ group.en }}</span></a>{% endfor %}
+      <a class="managed-question-link" href="{{ url_for('questionnaire',case_id=case.id,q='complete') }}" {{ bi('Finish and send','Finalizar y enviar') }}>Finish and send</a>
+    </nav>
+  </aside>
+  <section class="managed-current-question">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" id="i485-intake">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="jump_to" id="i485-jump">
+      {% if current %}
+      <h2 class="h4 mb-4" {{ bi(current.en,current.es) }}>{{ current.en }}</h2>
+      <div class="i485-fields">
+        {% set block=namespace(last='') %}
+        {% for question in current.questions %}
+          {% if question.block and question.block!=block.last %}<h3 class="h6 i485-block-title" data-i485-when='{{ question.when|tojson }}' {{ bi(question.block.split(' / ')[0],question.block.split(' / ')[-1]) }}>{{ question.block.split(' / ')[0] }}</h3>{% set block.last=question.block %}{% endif %}
+          <div class="managed-answer {{ 'i485-wide' if question.kind=='textarea' else '' }}" data-i485-when='{{ question.when|tojson }}'>
+            <label class="form-label" for="answer-{{ question.id }}" {{ bi(question.en,question.es) }}>{{ question.en }}</label>
+            {% if question.kind=='select' %}
+              <select class="form-select" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}">
+                <option value="" {{ bi('Select','Seleccione') }}>Select</option>
+                {% for choice in question.choices %}<option value="{{ choice.value }}" {% if question.value==choice.value %}selected{% endif %} {{ bi(choice.en,choice.es) }}>{{ choice.en }}</option>{% endfor %}
+              </select>
+            {% elif question.kind=='textarea' %}
+              <textarea class="form-control" rows="6" maxlength="12000" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}">{{ question.value }}</textarea>
+            {% elif question.format=='state' or question.key in ('current_state','mail_state') %}
+              <select class="form-select" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}"><option value="" {{ bi('Select','Seleccione') }}>Select</option>{% for state in states %}<option value="{{ state }}" {% if question.value==state %}selected{% endif %}>{{ state }}</option>{% endfor %}</select>
+            {% else %}
+              <input class="form-control" type="{{ 'number' if question.kind=='number' else 'tel' if question.format=='phone' else 'email' if question.format=='email' else 'text' }}" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}" value="{{ question.value }}" maxlength="{{ question.maxlen or 12000 }}" {% if question.kind=='number' %}min="{{ question.minimum }}" max="{{ question.maximum }}" step="1"{% endif %} {% if question.format in ('alien','ssn') %}inputmode="numeric"{% endif %}>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="managed-question-actions">
+        <button class="btn btn-outline-secondary" name="action" value="back" {{ bi('Back','Atrás') }}>Back</button>
+        <button class="btn btn-primary" name="action" value="next" {{ bi('Save and continue','Guardar y continuar') }}>Save and continue</button>
+        <button class="btn btn-outline-secondary" name="action" value="exit" {{ bi('Save and exit','Guardar y salir') }}>Save and exit</button>
+      </div>
+      {% else %}
+      <h2 class="h4" {{ bi('Send your answers for agency review','Enviar sus respuestas para revisión de la oficina') }}>Send your answers for agency review</h2>
+      <button class="btn btn-primary" name="action" value="submit" {{ bi('Send for review','Enviar para revisión') }}>Send for review</button>
+      {% endif %}
+      <button type="submit" name="action" value="jump" id="i485-jump-submit" hidden></button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_forms.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}">
+<script type="application/json" id="i485-saved-values">{{ values|tojson }}</script>
+<script src="{{ url_for('static',filename='managed_i485.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,8 @@
+.i485-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 24px; }
+.i485-fields .managed-answer { min-width: 0; margin: 0; display: flex; flex-direction: column; }
+.i485-fields .form-label { overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; flex: 1; }
+.caa-review-form .managed-actions { position: static; }
+.i485-wide, .i485-block-title { grid-column: 1 / -1; }
+.i485-block-title { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid #d9dfe8; }
+.i485-fields [hidden] { display: none; }
+@media (max-width: 700px) { .i485-fields { grid-template-columns: minmax(0,1fr); } }

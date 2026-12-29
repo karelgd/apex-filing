@@ -30,7 +30,8 @@ def catalogue():
 
 
 def is_managed(code):
-    return code == CODE
+    from managed_i485_content import CODE as I485_CODE
+    return code in (CODE, I485_CODE)
 
 
 def install():
@@ -325,6 +326,9 @@ def save_answers(case, questions):
 
 
 def client_questionnaire(case):
+    if case.case_type != CODE:
+        from managed_i485 import client_questionnaire as i485_questionnaire
+        return i485_questionnaire(case)
     gate = managed_translation.consent_gate(case)
     if gate is not None:
         return gate
@@ -397,6 +401,9 @@ def client_page(case, questions, current, index, first_missing, phone_error=Fals
 
 
 def review(case, generate=False):
+    if case.case_type != CODE:
+        from managed_i485 import review as i485_review
+        return i485_review(case, generate=generate)
     flat = questions_and_answers(case)
     questions = [q for q in apply_branches(flat, flat, workflow_values(case)) if q["key"] not in {"i589_320", "i589_322"}]
     if request.method == "POST":
@@ -477,6 +484,9 @@ def pdf_questions(case):
 
 
 def render_pdf(case):
+    if case.case_type != CODE:
+        from managed_i485 import render_pdf as i485_pdf
+        return i485_pdf(case)
     import fitz
     source = ASSETS / "i589-20260728.pdf"
     reader = PdfReader(str(source))

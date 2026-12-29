@@ -33,7 +33,7 @@
       image.src = url;
       await image.decode();
       if (token !== request) return;
-      image.alt = `Filled I-589 page ${selected}`;
+      image.alt = `Filled ${image.dataset.formName || 'I-589'} page ${selected}`;
       image.hidden = false;
       status.hidden = true;
       scroll.scrollTop = 0;

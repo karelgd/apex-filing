@@ -4220,7 +4220,7 @@ def register_routes(app, csrf):
     @app.route("/apex/subscriptions/form-filler")
     @role_required("apex")
     def apex_form_filler_admin():
-        return render_template("managed_catalogue.html", templates=available_form_templates(active_only=False))
+        return render_template("managed_catalogue.html", templates=available_form_templates())
 
     @app.route("/apex/subscriptions/form-filler/new", methods=["GET", "POST"])
     @role_required("apex")
@@ -6708,7 +6708,7 @@ def register_routes(app, csrf):
             case.client_id = client.id
             case.agency_id = client.agency_id
             new_case_type = request.form["case_type"]
-            if not agency_can_create_case_type(client.agency, new_case_type):
+            if new_case_type != case.case_type and not agency_can_create_case_type(client.agency, new_case_type):
                 flash("This feature is not included in your current membership.", "warning")
                 return redirect(url_for("case_edit", case_id=case.id))
             case.case_type = new_case_type
@@ -6718,7 +6718,10 @@ def register_routes(app, csrf):
             save_case_documents(case, current_user.role)
             flash("Case updated.", "success")
             return redirect(url_for("case_list"))
-        return render_template("case_form.html", case=case, clients=clients)
+        types = list(available_case_types())
+        if case.case_type not in types:
+            types.append(case.case_type)
+        return render_template("case_form.html", case=case, clients=clients, case_types=types)
 
     @app.route("/cases/<int:case_id>/review", methods=["GET", "POST"])
     @role_required("apex", "agency")
@@ -6730,7 +6733,7 @@ def register_routes(app, csrf):
             return managed_forms.review(case)
         questions = CaseQuestion.query.filter_by(case_type=case.case_type).order_by(CaseQuestion.sort_order).all()
         answers = {answer.question_id: answer for answer in case.answers}
-        template = form_template_for_case_type(case.case_type)
+        template = form_template_for_case_type(case.case_type, active_only=False)
         manual_fields = PdfManualField.query.filter_by(template_id=template.id).order_by(PdfManualField.page_number, PdfManualField.y, PdfManualField.x).all() if template else []
         manual_values = {value.manual_field_id: value for value in CasePdfManualValue.query.filter_by(case_id=case.id).all()}
         pdf_fields = reviewable_pdf_fields(template)
@@ -6772,7 +6775,7 @@ def register_routes(app, csrf):
         if not can_use_form_filler_for_current_user():
             abort(403)
         case = query_case_for_role(case_id)
-        if not managed_forms.is_managed(case.case_type):
+        if case.case_type != managed_forms.CODE:
             abort(404)
         from managed_translation import translate
         response = jsonify(translate(case, retry=request.form.get("retry") == "1"))
@@ -6788,7 +6791,8 @@ def register_routes(app, csrf):
         if not managed_forms.is_managed(case.case_type):
             abort(404)
         from managed_preview import preview_pdf
-        response = send_file(BytesIO(preview_pdf(case)), mimetype="application/pdf", download_name="I-589-preview.pdf")
+        name = "I-589-preview.pdf" if case.case_type == managed_forms.CODE else "I-485-CAA-preview.pdf"
+        response = send_file(BytesIO(preview_pdf(case)), mimetype="application/pdf", download_name=name)
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -6816,7 +6820,7 @@ def register_routes(app, csrf):
         if not can_use_form_filler_for_current_user():
             abort(403)
         case = query_case_for_role(case_id)
-        template = form_template_for_case_type(case.case_type) or abort(404)
+        template = form_template_for_case_type(case.case_type, active_only=False) or abort(404)
         pdf_path = template_pdf_path(template)
         if not pdf_path or not os.path.exists(pdf_path):
             abort(404)
@@ -6856,7 +6860,7 @@ def register_routes(app, csrf):
             return managed_forms.review(case, generate=True)
         questions = CaseQuestion.query.filter_by(case_type=case.case_type).order_by(CaseQuestion.sort_order).all()
         answers = {answer.question_id: answer for answer in case.answers}
-        template = form_template_for_case_type(case.case_type)
+        template = form_template_for_case_type(case.case_type, active_only=False)
         manual_fields = PdfManualField.query.filter_by(template_id=template.id).all() if template else []
         manual_values = {value.manual_field_id: value for value in CasePdfManualValue.query.filter_by(case_id=case.id).all()}
         pdf_fields = reviewable_pdf_fields(template)
@@ -7764,7 +7768,7 @@ def create_answer_summary_pdf(case):
 
 
 def generate_case_pdf(case):
-    template = form_template_for_case_type(case.case_type)
+    template = form_template_for_case_type(case.case_type, active_only=False)
     if not template or not template.pdf_stored_filename:
         return create_answer_summary_pdf(case)
     if normalized_form_code(template.code) == "G1450":

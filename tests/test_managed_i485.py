@@ -1,0 +1,123 @@
+from io import BytesIO
+import unittest
+
+from pypdf import PdfReader
+from bs4 import BeautifulSoup
+
+from test_managed_forms import ManagedFormsTest
+from models import Case,CaseAnswer,CaseQuestion,FormTemplate,db
+import managed_i485 as managed
+from managed_i485_content import CODE,LABEL,pdf_field,schema
+
+
+class I485CaaTest(unittest.TestCase):
+    def setUp(self):
+        base=ManagedFormsTest()
+        base.setUp()
+        self.addCleanup(base.doCleanups)
+        self.app,self.web=base.app,base.web
+        with self.app.app_context():
+            managed.install()
+            db.session.add(Case(id=21,agency_id=1,client_id=1,case_type=CODE))
+            db.session.commit()
+        self.client=self.app.test_client()
+        self.client.post('/login/client',data={'username':'legacy','password':'client-test'})
+
+    def q(self,key):
+        with self.app.app_context():
+            return CaseQuestion.query.filter_by(case_type=CODE,field_key=key).one().id
+
+    def put(self,values):
+        with self.app.app_context():
+            records={q.field_key:q.id for q in CaseQuestion.query.filter_by(case_type=CODE)}
+            for key,value in values.items():
+                row=CaseAnswer.query.filter_by(case_id=21,question_id=records[key]).first() or CaseAnswer(case_id=21,question_id=records[key])
+                row.answer_text=value
+                db.session.add(row)
+            db.session.commit()
+
+    def test_install_retirement_preserves_cases_and_only_two_active_choices(self):
+        with self.app.app_context():
+            db.session.add(FormTemplate(code='TEST-OLD',name='Old questionnaire'))
+            db.session.commit()
+            before=Case.query.count()
+            managed.install(retire_others=True)
+            managed.install(retire_others=True)
+            self.assertEqual({t.code for t in FormTemplate.query.filter_by(is_active=True)}, {CODE,'I-589-20260728'})
+            self.assertIsNotNone(FormTemplate.query.filter_by(code='TEST-OLD').first())
+            self.assertEqual(Case.query.count(),before)
+            self.assertEqual(FormTemplate.query.filter_by(code=CODE).one().label,LABEL)
+
+    def test_bilingual_grouped_client_ui_and_conditions(self):
+        response=self.client.get('/client/cases/21/questionnaire?q=identity')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('Apellidos'.encode(),response.data)
+        self.assertIn(b'managed-client-sidebar',response.data)
+        self.put({'children_count':'3','address_count':'3','work_count':'2','marital_status':'Single, never married'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            groups=managed.client_groups(case)
+            self.assertNotIn('spouse',[g['key'] for g in groups])
+            active=managed.questions(case)
+            self.assertIn('child3_first',[q['key'] for q in active])
+            self.assertNotIn('child4_first',[q['key'] for q in active])
+            self.assertEqual(len({q.get('block') for q in active if q['group']=='addresses'}),3)
+        self.put({'marital_status':'Married'})
+        with self.app.app_context():
+            self.assertIn('spouse',[g['key'] for g in managed.client_groups(db.session.get(Case,21))])
+
+    def test_client_validation_server_scoping_and_staff_only_defaults(self):
+        result=self.client.post('/client/cases/21/questionnaire?q=identity',data={f'question_{self.q("alien")}':'A123456789','action':'exit'})
+        self.assertEqual(result.status_code,400)
+        staff=managed.staff_specs()[0]['key']
+        self.client.post('/client/cases/21/questionnaire?q=identity',data={f'question_{self.q(staff)}':'Yes','action':'exit'})
+        with self.app.app_context():
+            self.assertNotIn(staff,managed.answers(db.session.get(Case,21)))
+        self.assertIn(self.client.get('/cases/21/review').status_code,(302,403))
+
+    def test_pdf_caa_alignment_explanations_overflow_and_no_example_data(self):
+        self.put({'name_first':'SAMPLE','name_last':'TEST','alien':'123456789','caa_basis':'Cuban native or citizen',
+            'has_ssn':'Yes','ssn':'123456789','weight':'150','detained':'Yes','detained_details':'Fictional detention details. '*100,
+            'crime':'No','children_count':'3','child3_first':'THIRD','child3_last':'SAMPLE','child3_dob':'01/01/2020',
+            'marital_status':'Single, never married','spouse_first':'MUST NOT APPEAR'})
+        with self.app.app_context():
+            data=managed.render_pdf(db.session.get(Case,21))
+        pdf=PdfReader(BytesIO(data))
+        self.assertGreater(len(pdf.pages),24)
+        fields=pdf.get_fields()
+        self.assertNotIn('/XFA',pdf.root_object['/AcroForm'])
+        original=PdfReader(managed.ASSETS/'i485-caa-20260918.pdf')
+        for before,after in zip(original.pages,pdf.pages):
+            expected=[r.get_object()['/AP']['/N'].get_object().get_data() for r in before.get('/Annots',[]) if 'BarCode' in r.get_object().get('/T','')]
+            actual=[r.get_object()['/AP']['/N'].get_object().get_data() for r in after.get('/Annots',[]) if 'BarCode' in r.get_object().get('/T','')]
+            self.assertEqual(actual,expected)
+        self.assertEqual(fields[pdf_field(7,'Pt2Line3f_CB[0]')['name']]['/V'],'/3f0')
+        self.assertEqual(fields[pdf_field(4,'Pt1Line19_SSN[0]')['name']]['/V'],'123456789')
+        self.assertEqual(fields[pdf_field(14,'Pt8Line22_YesNo[0]')['name']]['/V'],'/Y')
+        self.assertIn(fields[pdf_field(10,'Pt6Line4_GivenName[0]')['name']].get('/V'),('',None))
+        import fitz
+        with fitz.open(stream=data,filetype='pdf') as document:
+            text='\n'.join(p.get_text() for p in document)
+            self.assertIn('Fictional detention',text)
+            self.assertIn('THIRD',text)
+            self.assertNotIn('Brayan',text)
+            self.assertNotIn('MUST NOT APPEAR',text)
+            widget=next(w for w in document[0].widgets() if 'AlienNumber' in w.field_name)
+            chars=[c for b in document[0].get_text('rawdict')['blocks'] if b['type']==0 for line in b['lines'] for span in line['spans'] for c in span['chars'] if c['c'].isdigit() and widget.rect.contains(fitz.Point((c['bbox'][0]+c['bbox'][2])/2,(c['bbox'][1]+c['bbox'][3])/2))]
+            self.assertEqual(len(chars),9)
+            for index,char in enumerate(chars):
+                self.assertAlmostEqual((char['bbox'][0]+char['bbox'][2])/2,widget.rect.x0+(index+.5)*widget.rect.width/9,places=2)
+
+    def test_generate_requires_agency_confirmation_and_positive_details(self):
+        self.put({'caa_basis':'Cuban native or citizen','detained':'Yes'})
+        self.assertEqual(self.web.post('/cases/21/generate').status_code,400)
+        self.assertEqual(self.web.post('/cases/21/generate',data={'review_confirmed':'yes'}).status_code,400)
+        self.put({'detained_details':'Fictional explanation.'})
+        result=self.web.post('/cases/21/generate',data={'review_confirmed':'yes'})
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.mimetype,'application/pdf')
+        self.assertEqual(self.web.get('/cases/21/review/filled-page/1.png').status_code,200)
+
+
+if __name__=='__main__':
+    unittest.main()
