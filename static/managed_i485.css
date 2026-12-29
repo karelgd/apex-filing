@@ -2,6 +2,7 @@
 .managed-client-layout.managed-i485 { grid-template-columns: 270px minmax(0,1fr); gap: 24px; }
 .managed-i485 .managed-current-question { padding: 10px 0; }
 .managed-i485 .managed-current-question h2 { font-size: 20px; line-height: 1.4; margin-bottom: 18px !important; }
+.managed-i485 .managed-current-question .i485-section-heading { margin: 0 0 24px !important; padding: 10px 14px; border-left: 4px solid #168263; border-bottom: 1px solid #cbded6; background: #e9f3ee; color: #245342; font-size: 14px; line-height: 1.5; font-weight: 700; text-transform: uppercase; overflow-wrap: anywhere; }
 .i485-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 22px; align-items: start; }
 .i485-fields .managed-answer { min-width: 0; margin: 0; display: flex; flex-direction: column; align-self: start; }
 .managed-i485 .managed-current-question .managed-answer .form-label,

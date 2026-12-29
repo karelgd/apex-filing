@@ -20,7 +20,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="jump_to" id="i485-jump">
       {% if current %}
-      <h2 class="h4 mb-4" {{ bi(current.en,current.es) }}>{{ current.en }}</h2>
+      <h2 class="i485-section-heading" {{ bi(current.en,current.es) }}>{{ current.en }}</h2>
       <div class="i485-fields">
         {% set block=namespace(last='') %}
         {% for question in current.questions %}
@@ -58,7 +58,7 @@
 {% endblock %}
 {% block scripts %}{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static',filename='managed_forms.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=2">
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=3">
 <script type="application/json" id="i485-saved-values">{{ values|tojson }}</script>
 <script src="{{ url_for('static',filename='managed_i485.js') }}"></script>
 {% endblock %}
