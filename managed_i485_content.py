@@ -200,7 +200,7 @@ def schema():
     address('spouse',10,['Part6Line8_StreetName[0]','P6Line8_Number[0]','P6Line8_City[0]','P6Line8_Province[0]','P6Line8_PostalCode[0]','P6Line8_Country[0]'])
     for key,leaf,en,es in [('marriage_city','Pt6Line10_CityTownOfBirth[0]','Marriage city','Ciudad del matrimonio'),('marriage_state','Pt6Line10_State[0]','Marriage state / province','Estado / provincia del matrimonio'),('marriage_country','Pt6Line10_Country[0]','Marriage country','País del matrimonio'),('marriage_date','Pt5Line8_DateofBirth[2]','Marriage date (MM/DD/YYYY)','Fecha del matrimonio (MM/DD/AAAA)')]:
         add(key,en,es,(11,leaf))
-    yesno('spouse_apply','Is your spouse applying on a separate I-485?','¿Su cónyuge también solicita con un I-485 separado?',11,'Pt6Line11_YN')
+    yesno('spouse_apply','Is your spouse also applying for an I-485?','¿Su cónyuge también solicita un I-485?',11,'Pt6Line11_YN')
     group('prior_marriages','Prior marriages','Matrimonios anteriores',11)
     add('prior_marriage_count','How many prior marriages have ended?','¿Cuántos matrimonios anteriores han terminado?',kind='number',minimum=0,maximum=MAX_ROWS)
     for row in range(1,MAX_ROWS+1):

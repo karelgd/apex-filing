@@ -128,6 +128,13 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_spouse_i485_question_uses_simplified_wording(self):
+        self.put({'marital_status':'Married'})
+        response=self.client.get('/client/cases/21/questionnaire?q=spouse')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('¿Su cónyuge también solicita un I-485?'.encode(),response.data)
+        self.assertNotIn('¿Su cónyuge también solicita con un I-485 separado?'.encode(),response.data)
+
     def test_parent_headings_name_mother_and_father_and_preserve_pdf_fields(self):
         self.put({'parent1_first':'SAMPLE MOTHER','parent2_first':'SAMPLE FATHER'})
         page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=parents').data,'html.parser')
