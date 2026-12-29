@@ -30,4 +30,4 @@
   </div>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=translations">{% if caa_review %}<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}">{% endif %}<script src="{{ url_for('static', filename='managed_review.js') }}?v=3"></script>{% if translation_enabled %}<script src="{{ url_for('static', filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=translations">{% if caa_review %}<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=2">{% endif %}<script src="{{ url_for('static', filename='managed_review.js') }}?v=3"></script>{% if translation_enabled %}<script src="{{ url_for('static', filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}

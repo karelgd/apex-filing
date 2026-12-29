@@ -1,8 +1,22 @@
-.i485-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 24px; }
-.i485-fields .managed-answer { min-width: 0; margin: 0; display: flex; flex-direction: column; }
-.i485-fields .form-label { overflow-wrap: anywhere; font-size: 16px; line-height: 1.5; flex: 1; }
+.managed-i485-title { font-size: 22px; line-height: 1.35; }
+.managed-client-layout.managed-i485 { grid-template-columns: 270px minmax(0,1fr); gap: 24px; }
+.managed-i485 .managed-current-question { padding: 10px 0; }
+.managed-i485 .managed-current-question h2 { font-size: 20px; line-height: 1.4; margin-bottom: 18px !important; }
+.i485-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 22px; align-items: start; }
+.i485-fields .managed-answer { min-width: 0; margin: 0; display: flex; flex-direction: column; align-self: start; }
+.managed-i485 .managed-current-question .managed-answer .form-label,
+.caa-review-form .managed-answer .form-label { display: block; overflow-wrap: anywhere; font-size: 15px; line-height: 1.45; margin: 0 0 6px; flex: none; }
+.managed-i485 .managed-current-question .form-control,
+.managed-i485 .managed-current-question .form-select,
+.caa-review-form .form-control, .caa-review-form .form-select { min-height: 40px; font-size: 15px; padding: 8px 12px; }
+.managed-i485 .managed-current-question textarea.form-control { height: 120px; min-height: 100px; resize: vertical; }
+.managed-i485 .managed-question-actions { margin-top: 20px; gap: 8px; }
 .caa-review-form .managed-actions { position: static; }
 .i485-wide, .i485-block-title { grid-column: 1 / -1; }
-.i485-block-title { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid #d9dfe8; }
+.i485-block-title { margin: 10px 0 0; padding-top: 16px; border-top: 1px solid #d9dfe8; font-size: 15px; line-height: 1.4; }
 .i485-fields [hidden] { display: none; }
-@media (max-width: 700px) { .i485-fields { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 700px) {
+  .managed-client-layout.managed-i485 { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .managed-i485-title { font-size: 20px; }
+  .i485-fields { grid-template-columns: minmax(0,1fr); gap: 16px; }
+}

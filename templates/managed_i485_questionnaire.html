@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% macro bi(en, es) %}data-question-i18n data-question-en="{{ en }}" data-question-es="{{ es }}"{% endmacro %}
 {% block content %}
-<h1 class="h3 mb-4">{{ label }} <span {{ bi('Questionnaire','Cuestionario') }}>Questionnaire</span></h1>
-<div class="managed-client-layout">
+<h1 class="h3 mb-4 managed-i485-title">{{ label }} <span {{ bi('Questionnaire','Cuestionario') }}>Questionnaire</span></h1>
+<div class="managed-client-layout managed-i485">
   <aside class="managed-client-sidebar" aria-label="Questionnaire progress">
     <div class="managed-progress-head">
       <div class="d-flex justify-content-between mb-2"><strong {{ bi('Your progress','Su progreso') }}>Your progress</strong><strong>{{ percent }}%</strong></div>
@@ -25,7 +25,7 @@
         {% set block=namespace(last='') %}
         {% for question in current.questions %}
           {% if question.block and question.block!=block.last %}<h3 class="h6 i485-block-title" data-i485-when='{{ question.when|tojson }}' {{ bi(question.block.split(' / ')[0],question.block.split(' / ')[-1]) }}>{{ question.block.split(' / ')[0] }}</h3>{% set block.last=question.block %}{% endif %}
-          <div class="managed-answer {{ 'i485-wide' if question.kind=='textarea' else '' }}" data-i485-when='{{ question.when|tojson }}'>
+          <div class="managed-answer {{ 'i485-wide' if question.kind=='textarea' or question.en|length>100 else '' }}" data-i485-when='{{ question.when|tojson }}'>
             <label class="form-label" for="answer-{{ question.id }}" {{ bi(question.en,question.es) }}>{{ question.en }}</label>
             {% if question.kind=='select' %}
               <select class="form-select" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}">
@@ -58,7 +58,7 @@
 {% endblock %}
 {% block scripts %}{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static',filename='managed_forms.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}">
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=2">
 <script type="application/json" id="i485-saved-values">{{ values|tojson }}</script>
 <script src="{{ url_for('static',filename='managed_i485.js') }}"></script>
 {% endblock %}
