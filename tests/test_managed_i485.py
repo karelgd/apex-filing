@@ -128,6 +128,15 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_employment_count_prompts_use_requested_wording(self):
+        response=self.client.get('/client/cases/21/questionnaire?q=employment_count')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('¿Cuántos empleos ha tenido en total en los últimos cinco años?'.encode(),response.data)
+        self.assertIn('¿Antes de venir a Estados Unidos, usted trabajaba? (Incluyendo cuentapropias)'.encode(),response.data)
+        specs={q['key']:q for q in schema()['questions']}
+        self.assertEqual(specs['work_count']['en'],'How many jobs have you had in total in the past five years?')
+        self.assertEqual(specs['has_foreign_work']['en'],'Before coming to the United States, did you work? (Including self-employment)')
+
     def test_caa_category_is_staff_only_and_caa_box_is_always_selected(self):
         page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=caa').data,'html.parser')
         self.assertIsNone(page.select_one('[data-key="caa_basis"]'))

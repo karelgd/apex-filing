@@ -161,8 +161,8 @@ def schema():
     yesno('prior_lpr','Have you previously been a U.S. permanent resident?','¿Ha sido residente permanente de Estados Unidos?',8,'Pt4Line5_YN')
     yesno('rescinded','Was your permanent resident status ever rescinded?','¿Le han revocado su residencia permanente?',8,'Pt4Line6_YN')
     group('employment_count','Employment and education history','Historial de empleo y estudios',8)
-    add('work_count','How many jobs, schools or unemployment periods cover the past five years?','¿Cuántos empleos, centros de estudio o períodos sin empleo cubren los últimos cinco años?',kind='number',minimum=1,maximum=MAX_ROWS)
-    yesno('has_foreign_work','Have you worked or attended school outside the United States?','¿Ha trabajado o estudiado fuera de Estados Unidos?')
+    add('work_count','How many jobs have you had in total in the past five years?','¿Cuántos empleos ha tenido en total en los últimos cinco años?',kind='number',minimum=1,maximum=MAX_ROWS)
+    yesno('has_foreign_work','Before coming to the United States, did you work? (Including self-employment)','¿Antes de venir a Estados Unidos, usted trabajaba? (Incluyendo cuentapropias)')
     group('employment','Your employment, studies and unemployment in the past five years','Sus empleos, estudios y períodos sin empleo durante los últimos cinco años',8)
     for row in range(1,MAX_ROWS+1):
         condition={'work_count':{'at_least':row}}
