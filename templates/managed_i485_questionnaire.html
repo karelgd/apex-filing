@@ -15,7 +15,15 @@
     </nav>
   </aside>
   <section class="managed-current-question">
-    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% if missing %}
+    <div class="alert alert-danger i485-missing-summary" role="alert">
+      <strong {{ bi('Complete these required fields:','Complete estos campos obligatorios:') }}>Complete these required fields:</strong>
+      <ul>{% for question in missing %}<li><a href="{{ '#answer-' ~ question.id if current and current.key==question.section_key else url_for('questionnaire',case_id=case.id,q=question.section_key) ~ '#answer-' ~ question.id }}">
+        {% if not current or current.key!=question.section_key %}<span {{ bi(question.section_en,question.section_es) }}>{{ question.section_en }}</span>: {% endif %}
+        {% if question.block %}<span {{ bi(question.block.split(' / ')[0],question.block.split(' / ')[-1]) }}>{{ question.block.split(' / ')[0] }}</span> — {% endif %}
+        <span {{ bi(question.en,question.es) }}>{{ question.en }}</span></a></li>{% endfor %}</ul>
+    </div>
+    {% elif error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     <form method="post" id="i485-intake">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="jump_to" id="i485-jump">
@@ -58,7 +66,8 @@
 {% endblock %}
 {% block scripts %}{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static',filename='managed_forms.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=4">
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=5">
 <script type="application/json" id="i485-saved-values">{{ values|tojson }}</script>
-<script src="{{ url_for('static',filename='managed_i485.js') }}"></script>
+<script type="application/json" id="i485-missing-ids">{{ missing_ids|list|tojson }}</script>
+<script src="{{ url_for('static',filename='managed_i485.js') }}?v=2"></script>
 {% endblock %}

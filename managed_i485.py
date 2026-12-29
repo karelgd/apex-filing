@@ -5,6 +5,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import re
+import unicodedata
 import uuid
 from xml.sax.saxutils import escape
 
@@ -146,6 +147,26 @@ def questions(case, staff=False):
     return result
 
 
+def client_required(spec, values):
+    if spec.get('optional'):
+        return False
+    if spec.get('format') == 'address_zip':
+        prefix = spec['key'].removesuffix('_zip')
+        if prefix in ('foreign', 'foreign_work'):
+            return False
+        country = unicodedata.normalize('NFKD', values.get(prefix+'_country', '').lower())
+        country = re.sub(r'[^a-z]', '', country)
+        if country and country not in ('us', 'usa', 'unitedstates', 'unitedstatesofamerica', 'unitedstatesusa', 'estadosunidos', 'estadosunidosdeamerica', 'estadosunidosusa', 'eeuu', 'eua'):
+            return False
+    return True
+
+
+def missing_fields(groups, values):
+    return [dict(q,section_key=g['key'],section_en=g['en'],section_es=g['es'])
+            for g in groups for q in g['questions']
+            if matches(q['when'],values) and client_required(q,values) and not q['value'].strip()]
+
+
 def client_groups(case):
     values = answers(case)
     records = {q.field_key:q.id for q in CaseQuestion.query.filter_by(case_type=CODE)}
@@ -157,7 +178,7 @@ def client_groups(case):
         if not any(matches(q['when'],values) for q in specs):
             continue
         fields = [dict(q,id=records[q['key']],value=values.get(q['key'], 'USA' if q['key'] in ('current_country','mail_country') else '')) for q in specs]
-        required = [q for q in fields if matches(q['when'],values) and not q.get('optional')]
+        required = [q for q in fields if matches(q['when'],values) and client_required(q,values)]
         result.append(dict(group,questions=fields,complete=all(q['value'].strip() for q in required)))
     return result
 
@@ -209,7 +230,10 @@ def save(case,specs):
         name=f"question_{spec['id']}"
         if name not in request.form:
             continue
-        value=validated(spec,request.form[name].strip())
+        try:
+            value=validated(spec,request.form[name].strip())
+        except AnswerError as exc:
+            raise AnswerError(f"{spec['en']} / {spec['es']}: {exc}") from exc
         answer=saved.get(spec['id']) or CaseAnswer(case_id=case.id,question_id=spec['id'])
         answer.answer_text=value
         db.session.add(answer)
@@ -229,6 +253,7 @@ def client_questionnaire(case):
         selected=first
     current=next((g for g in groups if g['key']==selected),None)
     error=None
+    missing=[]
     if request.method=='POST':
         try:
             save(case,current['questions'] if current else [])
@@ -236,10 +261,12 @@ def client_questionnaire(case):
             refreshed=client_groups(case)
             updated=next((g for g in refreshed if g['key']==selected),None)
             if action=='next' and updated and not updated['complete']:
-                raise AnswerError('Complete the required fields. / Complete los campos requeridos.')
+                missing=missing_fields([updated],answers(case))
+                raise AnswerError('missing_fields')
             if action=='submit':
                 if any(not g['complete'] for g in refreshed):
-                    raise AnswerError('Please complete the unanswered sections. / Complete las secciones sin responder.')
+                    missing=missing_fields(refreshed,answers(case))
+                    raise AnswerError('missing_fields')
                 case.status='Ready for Review'
             db.session.commit()
             keys=[g['key'] for g in refreshed]
@@ -261,7 +288,8 @@ def client_questionnaire(case):
                     q['value']=request.form.get(f"question_{q['id']}",q['value'])
     percent=round(100*sum(g['complete'] for g in groups)/max(1,len(groups)))
     return render_template('managed_i485_questionnaire.html',case=case,groups=groups,current=current,
-        label=LABEL,percent=percent,first_missing=first,error=error,states=US_STATES,values=answers(case)), 400 if error else 200
+        label=LABEL,percent=percent,first_missing=first,error=error,missing=missing,
+        missing_ids={q['id'] for q in missing},states=US_STATES,values=answers(case)), 400 if error else 200
 
 
 def review(case,generate=False):

@@ -16,6 +16,9 @@
 .i485-wide, .i485-block-title { grid-column: 1 / -1; }
 .i485-block-title { margin: 10px 0 0; padding-top: 16px; border-top: 1px solid #d9dfe8; font-size: 15px; line-height: 1.4; }
 .i485-fields [hidden] { display: none; }
+.i485-missing-summary ul { margin: 8px 0 0; padding-left: 22px; }
+.i485-missing-summary a { color: inherit; text-decoration: underline; }
+.managed-i485 [id^="answer-"] { scroll-margin-top: 28px; }
 @media (min-width: 701px) {
   .i485-fields { row-gap: 6px; align-items: stretch; }
   .i485-fields .managed-answer { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-self: stretch; margin-bottom: 10px; }

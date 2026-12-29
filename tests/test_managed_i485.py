@@ -128,6 +128,41 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_foreign_postal_codes_are_optional_and_missing_fields_are_specific(self):
+        self.put({'has_foreign_work':'Yes'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            group=next(g for g in managed.client_groups(case) if g['key']=='foreign_work')
+        data={f"question_{q['id']}":'' if q.get('optional') else 'Example' for q in group['questions']}
+        data.update({f'question_{self.q("foreign_work_country")}':'Cuba',
+                     f'question_{self.q("foreign_work_from")}':'05/03/2021',
+                     f'question_{self.q("foreign_work_to")}':'06/04/2022',
+                     f'question_{self.q("foreign_work_zip")}':'', 'action':'next'})
+        response=self.client.post('/client/cases/21/questionnaire?q=foreign_work',data=data)
+        self.assertEqual(response.status_code,302,BeautifulSoup(response.data,'html.parser').select_one('[role="alert"]'))
+        self.put({'work_count':'2','work1_country':'USA','work2_country':'Cuba'})
+        response=self.client.post('/client/cases/21/questionnaire?q=employment',data={'action':'next'})
+        self.assertEqual(response.status_code,400)
+        page=BeautifulSoup(response.data,'html.parser')
+        summary=page.select_one('.i485-missing-summary')
+        links={a.get('href') for a in summary.select('a')}
+        self.assertIn(f'#answer-{self.q("work1_zip")}',links)
+        self.assertNotIn(f'#answer-{self.q("work2_zip")}',links)
+        self.assertIn(f'#answer-{self.q("work2_employer")}',links)
+        self.assertIn('Trabajo #2',str(summary))
+        self.assertIn('Nombre de la compañía',str(summary))
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            specs={q['key']:q for q in schema()['questions']}
+            for key in ('foreign_zip','foreign_work_zip','address1_zip','work1_zip'):
+                prefix=key.removesuffix('_zip')
+                self.assertFalse(managed.client_required(specs[key],{prefix+'_country':'Cuba'}))
+            self.assertTrue(managed.client_required(specs['address1_zip'],{'address1_country':'United States'}))
+            self.assertTrue(managed.client_required(specs['address1_zip'],{'address1_country':'Estados Unidos de América'}))
+        response=self.client.post('/client/cases/21/questionnaire?q=complete',data={'action':'submit'})
+        self.assertEqual(response.status_code,400)
+        self.assertIn(f'q=identity#answer-{self.q("name_first")}'.encode(),response.data)
+
     def test_employment_blocks_use_job_labels_and_hide_extra_client_questions(self):
         self.put({'work_count':'3','has_foreign_work':'Yes','work1_unit_type':'Apartment','work1_support':'SAVED SUPPORT'})
         for group in ('employment','foreign_work'):

@@ -1,6 +1,18 @@
 (() => {
   const form = document.getElementById('i485-intake');
   if (!form) return;
+  JSON.parse(document.getElementById('i485-missing-ids').textContent).forEach(id => {
+    const input = document.getElementById(`answer-${id}`);
+    if (!input) return;
+    input.classList.add('is-invalid');
+    input.setAttribute('aria-invalid', 'true');
+    input.addEventListener('input', () => {
+      if (input.value.trim()) {
+        input.classList.remove('is-invalid');
+        input.removeAttribute('aria-invalid');
+      }
+    });
+  });
   function update() {
     const values = {...JSON.parse(document.getElementById('i485-saved-values').textContent), ...Object.fromEntries([...form.querySelectorAll('[data-key]')].map(el => [el.dataset.key, el.value]))};
     form.querySelectorAll('[data-i485-when]').forEach(el => {
