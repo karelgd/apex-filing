@@ -128,6 +128,22 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_employment_blocks_use_job_labels_and_hide_extra_client_questions(self):
+        self.put({'work_count':'3','has_foreign_work':'Yes','work1_unit_type':'Apartment','work1_support':'SAVED SUPPORT'})
+        for group in ('employment','foreign_work'):
+            page=BeautifulSoup(self.client.get(f'/client/cases/21/questionnaire?q={group}').data,'html.parser')
+            self.assertFalse(page.select('[data-key$="_unit_type"], [data-key$="_support"]'))
+            self.assertIn('Nombre de la compañía (si trabaja para usted, ponga cuentapropia)',str(page))
+            self.assertNotIn('Ocupación / estudios',str(page))
+            if group=='employment':
+                self.assertEqual([h.get('data-question-es') for h in page.select('.i485-block-title')],[f'Trabajo #{n}' for n in range(1,16)])
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            staff={q['key']:q for q in managed.questions(case,staff=True)}
+            self.assertEqual(staff['work1_support']['value'],'SAVED SUPPORT')
+            values,_=managed.pdf_values(case)
+            self.assertEqual(values[pdf_field(9,'P4Line7_Unit[0]')['name']],'/APT')
+
     def test_employment_count_prompts_use_requested_wording(self):
         response=self.client.get('/client/cases/21/questionnaire?q=employment_count')
         self.assertEqual(response.status_code,200)

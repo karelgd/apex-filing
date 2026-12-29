@@ -160,21 +160,21 @@ def schema():
         add(key,en,es,(8,leaf),when={'visa_residence':'Yes'})
     yesno('prior_lpr','Have you previously been a U.S. permanent resident?','¿Ha sido residente permanente de Estados Unidos?',8,'Pt4Line5_YN')
     yesno('rescinded','Was your permanent resident status ever rescinded?','¿Le han revocado su residencia permanente?',8,'Pt4Line6_YN')
-    group('employment_count','Employment and education history','Historial de empleo y estudios',8)
+    group('employment_count','Employment history','Historial de empleo',8)
     add('work_count','How many jobs have you had in total in the past five years?','¿Cuántos empleos ha tenido en total en los últimos cinco años?',kind='number',minimum=1,maximum=MAX_ROWS)
     yesno('has_foreign_work','Before coming to the United States, did you work? (Including self-employment)','¿Antes de venir a Estados Unidos, usted trabajaba? (Incluyendo cuentapropias)')
-    group('employment','Your employment, studies and unemployment in the past five years','Sus empleos, estudios y períodos sin empleo durante los últimos cinco años',8)
+    group('employment','Your jobs in the past five years','Sus empleos durante los últimos cinco años',8)
     for row in range(1,MAX_ROWS+1):
         condition={'work_count':{'at_least':row}}
-        block=f'Period {row} (most recent first) / Período {row} (el más reciente primero)'
-        add(f'work{row}_employer','Employer / school, or Unemployed / Retired','Empleador / centro de estudio, o Sin empleo / Jubilado',(8,'Pt4Line7_EmployerName[2]') if row==1 else None,when=condition,block=block)
-        add(f'work{row}_occupation','Occupation / course of study','Ocupación / estudios',(8,'Pt4Line7_EmployerName[1]') if row==1 else None,when=condition,block=block)
+        block=f'Job #{row} / Trabajo #{row}'
+        add(f'work{row}_employer','Company name (if you work for yourself, enter self-employed)','Nombre de la compañía (si trabaja para usted, ponga cuentapropia)',(8,'Pt4Line7_EmployerName[2]') if row==1 else None,when=condition,block=block)
+        add(f'work{row}_occupation','Occupation','Ocupación',(8,'Pt4Line7_EmployerName[1]') if row==1 else None,when=condition,block=block)
         leaves=['Part4Line7_StreetName[0]','P4Line7_Number[0]','P4Line7_City[0]','P4Line7_Province[0]','P4Line7_PostalCode[0]','P4Line7_Country[0]','Pt4Line7_DateFrom[0]','Pt4Line7_DateTo[0]'] if row==1 else None
         address(f'work{row}',9,leaves,when=condition,block=block,dates=True)
-        add(f'work{row}_support','Financial support source (if unemployed / retired)','Fuente de apoyo económico (si no trabaja / está jubilado)',(9,'Part4Line7_StreetName[1]') if row==1 else None,when=condition,block=block,optional=True)
-    group('foreign_work','Most recent work or school outside the United States','Último empleo o centro de estudio fuera de Estados Unidos',9,{'has_foreign_work':'Yes'})
-    add('foreign_employer','Employer / school','Empleador / centro de estudio',(9,'Pt4Line8_EmployerName[0]'))
-    add('foreign_occupation','Occupation / studies','Ocupación / estudios',(9,'Pt4Line8_Occupation[0]'))
+        add(f'work{row}_support','Financial support source (if unemployed / retired)','Fuente de apoyo económico (si no trabaja / está jubilado)',(9,'Part4Line7_StreetName[1]') if row==1 else None,when=condition,block=block,optional=True,staff=True)
+    group('foreign_work','Most recent job before coming to the United States','Último trabajo antes de venir a Estados Unidos',9,{'has_foreign_work':'Yes'})
+    add('foreign_employer','Company name (if you work for yourself, enter self-employed)','Nombre de la compañía (si trabaja para usted, ponga cuentapropia)',(9,'Pt4Line8_EmployerName[0]'))
+    add('foreign_occupation','Occupation','Ocupación',(9,'Pt4Line8_Occupation[0]'))
     address('foreign_work',9,['P4Line8_StreetName[0]','P4Line8_Number[0]','P4Line8_City[0]','P4Line8_Province[0]','P4Line8_PostalCode[0]','P4Line8_Country[0]','Pt4Line8_DateFrom[0]','Pt4Line8_DateTo[0]'],dates=True)
     group('parents','Your parents','Sus padres',9)
     for n,page,prefix,birth in [(1,9,'Pt5Line1','Pt5Line3_DateofBirth[0]'),(2,10,'Pt5Line6','Pt5Line8_DateofBirth[0]')]:
@@ -270,7 +270,7 @@ def schema():
                 state=next(s for s in f['states'] if s!='/Off')
                 en,es={'APT':('Apartment','Apartamento'),'STE':('Suite','Suite'),'FLR':('Floor','Piso')}[state.strip('/ ')]
                 choices.append(dict(value=en,en=en,es=es,field=f['name'],state=state))
-        add(prefix+'_unit_type','Unit type (if any)','Tipo de unidad (si tiene)',kind='select',choices=choices,when=unit['when'],block=unit.get('block'),optional=True,staff=prefix=='address1')
+        add(prefix+'_unit_type','Unit type (if any)','Tipo de unidad (si tiene)',kind='select',choices=choices,when=unit['when'],block=unit.get('block'),optional=True,staff=prefix in ('address1','work1','foreign_work'))
         inserted=questions.pop()
         questions.insert(questions.index(unit),inserted)
         selected_group['fields'].remove(inserted['key'])
