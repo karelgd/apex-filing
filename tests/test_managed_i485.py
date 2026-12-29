@@ -161,6 +161,12 @@ class I485CaaTest(unittest.TestCase):
             self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
             self.assertEqual(managed.answers(case)['race_WH'],'Yes')
 
+    def test_detention_question_refers_to_asylum_application(self):
+        response=self.client.get('/client/cases/21/questionnaire?q=screening')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('¿En su solicitud de asilo, usted dijo que había sido detenido alguna vez?'.encode(),response.data)
+        self.assertIn(b'In your asylum application, did you state that you had ever been detained?',response.data)
+
     def test_asylum_followup_requests_filing_date_and_case_number(self):
         self.put({'relief':'Yes','relief_details':'Filed 01/02/2025, case SAMPLE-123.'})
         page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=screening').data,'html.parser')

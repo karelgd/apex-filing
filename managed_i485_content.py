@@ -246,7 +246,7 @@ def schema():
     screenings=[('visa_denied','Have you ever been denied a U.S. visa?','¿Le han negado alguna vez una visa de Estados Unidos?','Pt9Line11_YesNo',11),
         ('court','Are you now, or have you ever been, in immigration court or removal proceedings, including expedited removal?','¿Está o ha estado alguna vez en corte de inmigración o en un proceso de deportación, incluida la deportación expedita?','Pt8Line18_YesNo',14),
         ('relief','Have you applied for protection or relief from removal, such as asylum?','¿Ha solicitado protección o algún alivio de deportación, como asilo?','Pt8Line23_YesNo',18),
-        ('detained','Have you ever been arrested, cited, charged or detained anywhere, including when entering the U.S. or in your country in connection with your asylum claim?','¿Ha sido arrestado, citado, acusado o detenido en algún lugar, incluso al entrar a Estados Unidos o en su país por motivos relacionados con su solicitud de asilo?','Pt8Line22_YesNo',22)]
+        ('detained','In your asylum application, did you state that you had ever been detained?','¿En su solicitud de asilo, usted dijo que había sido detenido alguna vez?','Pt8Line22_YesNo',22)]
     for key,en,es,stem,item in screenings:
         yesno(key,en,es,14,stem)
         detail_en='State the date you submitted your asylum application and the case number.' if key=='relief' else 'Explain what happened, dates, places, reasons and outcome. Mention any available records.'
