@@ -128,6 +128,18 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_parent_headings_name_mother_and_father_and_preserve_pdf_fields(self):
+        self.put({'parent1_first':'SAMPLE MOTHER','parent2_first':'SAMPLE FATHER'})
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=parents').data,'html.parser')
+        headings=[h.get('data-question-es') for h in page.select('.i485-block-title')]
+        self.assertEqual(headings,['Su madre','Su madre - Otro nombre de nacimiento si es diferente del actual.',
+                                  'Su padre','Su padre - Otro nombre de nacimiento si es diferente del actual.'])
+        self.assertNotIn('Progenitor',str(page))
+        with self.app.app_context():
+            values,_=managed.pdf_values(db.session.get(Case,21))
+            self.assertEqual(values[pdf_field(9,'Pt5Line1_GivenName[0]')['name']],'SAMPLE MOTHER')
+            self.assertEqual(values[pdf_field(10,'Pt5Line6_GivenName[0]')['name']],'SAMPLE FATHER')
+
     def test_foreign_postal_codes_are_optional_and_missing_fields_are_specific(self):
         self.put({'has_foreign_work':'Yes'})
         with self.app.app_context():

@@ -178,11 +178,12 @@ def schema():
     address('foreign_work',9,['P4Line8_StreetName[0]','P4Line8_Number[0]','P4Line8_City[0]','P4Line8_Province[0]','P4Line8_PostalCode[0]','P4Line8_Country[0]','Pt4Line8_DateFrom[0]','Pt4Line8_DateTo[0]'],dates=True)
     group('parents','Your parents','Sus padres',9)
     for n,page,prefix,birth in [(1,9,'Pt5Line1','Pt5Line3_DateofBirth[0]'),(2,10,'Pt5Line6','Pt5Line8_DateofBirth[0]')]:
-        block=f'Parent {n} / Progenitor {n}'
+        parent_en,parent_es=('Your mother','Su madre') if n==1 else ('Your father','Su padre')
+        block=f'{parent_en} / {parent_es}'
         names(f'parent{n}',page,[f'{prefix}_{c}[0]' for c in ('FamilyName','GivenName','MiddleName')],block=block)
         add(f'parent{n}_dob','Date of birth, if known (MM/DD/YYYY)','Fecha de nacimiento, si la conoce (MM/DD/AAAA)',(page,birth),block=block,format='date',optional=True)
         add(f'parent{n}_country','Country of birth','País de nacimiento',(10,'Pt5Line5_CityTownOfBirth[0]' if n==1 else 'Pt5Line10_CityTownOfBirth[0]'),block=block)
-        names(f'parent{n}_birth',page,[f'Pt5Line{2 if n==1 else 7}_{c}[0]' for c in ('FamilyName','GivenName','MiddleName')],block=block+' - birth name if different / nombre de nacimiento si es diferente')
+        names(f'parent{n}_birth',page,[f'Pt5Line{2 if n==1 else 7}_{c}[0]' for c in ('FamilyName','GivenName','MiddleName')],block=f'{parent_en} - Other birth name if different from the current name / {parent_es} - Otro nombre de nacimiento si es diferente del actual.')
         for question in questions[-3:]:
             question['optional']=True
     group('marital','Your marital history','Su historial matrimonial',10)
