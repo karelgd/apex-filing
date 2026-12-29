@@ -128,6 +128,12 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_biographic_section_title_refers_to_applicant(self):
+        response=self.client.get('/client/cases/21/questionnaire?q=biographic')
+        self.assertEqual(response.status_code,200)
+        self.assertIn('Información biográfica sobre usted'.encode(),response.data)
+        self.assertIn(b'Biographic information about you',response.data)
+
     def test_child_i485_question_mentions_stepchildren_in_every_block(self):
         self.put({'children_count':'3'})
         response=self.client.get('/client/cases/21/questionnaire?q=children')

@@ -222,7 +222,7 @@ def schema():
         for key,suffix,en,es in [('alien','AlienNumber','A-number (if any)','Número de extranjero (si tiene)'),('dob','DateofBirth','Date of birth','Fecha de nacimiento'),('country','Country','Country of birth','País de nacimiento'),('relationship','Relationship','Relationship (biological, adopted, stepchild)','Parentesco (biológico, adoptivo, hijastro)')]:
             add(f'child{row}_{key}',en,es,(12,f'{stem}_{suffix}[0]') if row<=2 else None,when=condition,block=block,optional=key=='alien')
         yesno(f'child{row}_apply','Is this child/stepchild applying for an I-485?','¿Este hijo/hijastro solicita un I-485?',12 if row<=2 else None,stem+'_YN' if row<=2 else None,when=condition,block=block)
-    group('biographic','Biographic information','Información biográfica',13)
+    group('biographic','Biographic information about you','Información biográfica sobre usted',13)
     add('ethnicity','Ethnicity','Etnicidad',kind='select',choices=button_choices(13,'Pt7Line1_Ethnicity',{'/H':('Hispanic or Latino','Hispano o latino'),'/N':('Not Hispanic or Latino','No hispano ni latino')}))
     for state,en,es in [('/WH','White','Blanco'),('/BL','Black or African American','Negro o afroamericano'),('/AS','Asian','Asiático'),('/AI','American Indian or Alaska Native','Indígena americano o nativo de Alaska'),('/HW','Native Hawaiian or Other Pacific Islander','Nativo de Hawái u otra isla del Pacífico')]:
         field=next(c for c in button_choices(13,'Pt7Line2_Race',{s:(e,x) for s,e,x in [('/WH','White','Blanco'),('/BL','Black','Negro'),('/AS','Asian','Asiático'),('/AI','American Indian','Indígena americano'),('/HW','Pacific Islander','Isleño del Pacífico')]}) if c['state']==state)
