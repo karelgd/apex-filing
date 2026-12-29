@@ -19,6 +19,12 @@
 .i485-missing-summary ul { margin: 8px 0 0; padding-left: 22px; }
 .i485-missing-summary a { color: inherit; text-decoration: underline; }
 .managed-i485 [id^="answer-"] { scroll-margin-top: 28px; }
+.i485-height { min-width: 0; margin: 0; padding: 0; border: 0; grid-row: span 2; }
+.i485-height-inputs { display: grid; grid-template-columns: repeat(2,88px); gap: 12px; align-self: start; }
+.i485-height-inputs > div { display: flex; flex-direction: column; }
+.managed-i485 .managed-current-question .i485-height-inputs label { display: block; order: 1; margin: 4px 0 0; font-size: 13px; line-height: 1.4; font-weight: 400; }
+.managed-i485 .i485-height > .form-label { font-weight: 400; }
+.i485-height-inputs .form-control { width: 88px; }
 @media (min-width: 701px) {
   .i485-fields { row-gap: 6px; align-items: stretch; }
   .i485-fields .managed-answer { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-self: stretch; margin-bottom: 10px; }
@@ -29,4 +35,5 @@
   .managed-client-layout.managed-i485 { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .managed-i485-title { font-size: 20px; }
   .i485-fields { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .i485-height { grid-row: auto; }
 }

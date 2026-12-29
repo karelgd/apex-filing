@@ -90,6 +90,13 @@ def install(retire_others=False):
             db.session.add(CaseQuestion(case_type=CODE,field_key=key,prompt=prompt,
                 input_type='number',client_visible=False,required=False))
     CaseQuestion.query.filter_by(case_type=CODE,field_key='prior_marriage_count').update({'client_visible':False})
+    for state in ('WH','BL','AS','AI','HW'):
+        key='race_'+state
+        row=CaseQuestion.query.filter_by(case_type=CODE,field_key=key).first()
+        if row is None:
+            row=CaseQuestion(case_type=CODE,field_key=key,prompt='Legacy race selection',required=False)
+            db.session.add(row)
+        row.client_visible=False
     for index, spec in enumerate(schema()['questions'] + staff_specs()):
         row = CaseQuestion.query.filter_by(case_type=CODE,field_key=spec['key']).first()
         if row is None:
@@ -124,6 +131,11 @@ def answers(case):
         values['address_total_count']=str(int(values['address_count'])+1)
     if 'married_more_than_once' not in values and values.get('prior_marriage_count','').isdigit():
         values['married_more_than_once']='Yes' if int(values['prior_marriage_count'])>0 else 'No'
+    if 'race' not in values:
+        selected=[c for c in next(q for q in schema()['questions'] if q['key']=='race')['choices']
+                  if values.get('race_'+c['state'][1:])=='Yes']
+        if len(selected)==1:
+            values['race']=selected[0]['value']
     return values
 
 
@@ -385,6 +397,9 @@ def pdf_values(case):
     for choice in button_choices(2,'Pt1Line4_YN'):
         values[choice['field']]=choice['state'] if choice['value']==('Yes' if alien else 'No') else '/Off'
     put(7,'Pt2Line3f_CB[0]','/3f0')
+    if 'race' not in saved:
+        for choice in next(q for q in schema()['questions'] if q['key']=='race')['choices']:
+            values[choice['field']]=choice['state'] if saved.get('race_'+choice['state'][1:])=='Yes' else '/Off'
     if saved.get('entry_type')=='Other / unsure' and saved.get('entry_details'):
         put(2,'Pt1Line11_Other[0]','See Part 14. Additional Information.')
     for choice in button_choices(5,'Pt2Line2_CB',{'/1fA':('Principal','Principal'),'/1fB':('Derivative','Derivado')}):

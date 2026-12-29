@@ -224,10 +224,10 @@ def schema():
         yesno(f'child{row}_apply','Is this child/stepchild applying for an I-485?','¿Este hijo/hijastro solicita un I-485?',12 if row<=2 else None,stem+'_YN' if row<=2 else None,when=condition,block=block)
     group('biographic','Biographic information about you','Información biográfica sobre usted',13)
     add('ethnicity','Ethnicity','Etnicidad',kind='select',choices=button_choices(13,'Pt7Line1_Ethnicity',{'/H':('Hispanic or Latino','Hispano o latino'),'/N':('Not Hispanic or Latino','No hispano ni latino')}))
-    for state,en,es in [('/WH','White','Blanco'),('/BL','Black or African American','Negro o afroamericano'),('/AS','Asian','Asiático'),('/AI','American Indian or Alaska Native','Indígena americano o nativo de Alaska'),('/HW','Native Hawaiian or Other Pacific Islander','Nativo de Hawái u otra isla del Pacífico')]:
-        field=next(c for c in button_choices(13,'Pt7Line2_Race',{s:(e,x) for s,e,x in [('/WH','White','Blanco'),('/BL','Black','Negro'),('/AS','Asian','Asiático'),('/AI','American Indian','Indígena americano'),('/HW','Pacific Islander','Isleño del Pacífico')]}) if c['state']==state)
-        yesno('race_'+state[1:],en,es)
-        questions[-1]['checkbox_field']=field['field']; questions[-1]['checkbox_state']=state
+    add('race','Race','Raza',kind='select',choices=button_choices(13,'Pt7Line2_Race',{
+        '/WH':('White','Blanco'),'/BL':('Black or African American','Negro o afroamericano'),
+        '/AS':('Asian','Asiático'),'/AI':('American Indian or Alaska Native','Indígena americano o nativo de Alaska'),
+        '/HW':('Native Hawaiian or Other Pacific Islander','Nativo de Hawái u otra isla del Pacífico')}))
     add('height_ft','Height: feet','Estatura: pies',(13,'Pt7Line3_HeightFeet[0]'),kind='number',minimum=0,maximum=8)
     add('height_in','Height: inches','Estatura: pulgadas',(13,'Pt7Line3_HeightInches[0]'),kind='number',minimum=0,maximum=11)
     add('weight','Weight in pounds','Peso en libras',kind='number',minimum=1,maximum=999)

@@ -32,6 +32,18 @@
       <div class="i485-fields">
         {% set block=namespace(last='') %}
         {% for question in current.questions %}
+          {% if question.key=='height_ft' %}
+          <div class="managed-answer i485-height" role="group" aria-labelledby="i485-height-heading" data-i485-when='{{ question.when|tojson }}'>
+            <span class="form-label" id="i485-height-heading" {{ bi('Height (in feet)','Estatura (en pies)') }}>Height (in feet)</span>
+            <div class="i485-height-inputs">
+              {% for part in current.questions if part.key in ('height_ft','height_in') %}
+              <div><label for="answer-{{ part.id }}" {{ bi('Feet' if part.key=='height_ft' else 'Inches','Pies' if part.key=='height_ft' else 'Pulgadas') }}>{{ 'Feet' if part.key=='height_ft' else 'Inches' }}</label>
+                <input class="form-control" type="number" name="question_{{ part.id }}" id="answer-{{ part.id }}" data-key="{{ part.key }}" value="{{ part.value }}" min="{{ part.minimum }}" max="{{ part.maximum }}" step="1" inputmode="numeric" placeholder="{{ '5' if part.key=='height_ft' else '6' }}">
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% elif question.key!='height_in' %}
           {% if question.block and question.block!=block.last %}<h3 class="h6 i485-block-title" data-i485-when='{{ question.when|tojson }}' {{ bi(question.block.split(' / ')[0],question.block.split(' / ')[-1]) }}>{{ question.block.split(' / ')[0] }}</h3>{% set block.last=question.block %}{% endif %}
           <div class="managed-answer {{ 'i485-wide' if question.kind=='textarea' or question.en|length>100 else '' }}" data-i485-when='{{ question.when|tojson }}'>
             <label class="form-label" for="answer-{{ question.id }}" {{ bi(question.en,question.es) }}>{{ question.en }}</label>
@@ -48,6 +60,7 @@
               <input class="form-control" type="{{ 'number' if question.kind=='number' else 'tel' if question.format=='phone' else 'email' if question.format=='email' else 'text' }}" name="question_{{ question.id }}" id="answer-{{ question.id }}" data-key="{{ question.key }}" value="{{ question.value }}" maxlength="{{ question.maxlen or 12000 }}" {% if question.kind=='number' %}min="{{ question.minimum }}" max="{{ question.maximum }}" step="1"{% endif %} {% if question.format in ('alien','ssn') %}inputmode="numeric"{% endif %}>
             {% endif %}
           </div>
+          {% endif %}
         {% endfor %}
       </div>
       <div class="managed-question-actions">
@@ -66,7 +79,7 @@
 {% endblock %}
 {% block scripts %}{{ super() }}
 <link rel="stylesheet" href="{{ url_for('static',filename='managed_forms.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=5">
+<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=6">
 <script type="application/json" id="i485-saved-values">{{ values|tojson }}</script>
 <script type="application/json" id="i485-missing-ids">{{ missing_ids|list|tojson }}</script>
 <script src="{{ url_for('static',filename='managed_i485.js') }}?v=2"></script>

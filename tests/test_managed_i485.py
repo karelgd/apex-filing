@@ -128,6 +128,39 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_biographic_race_selector_and_compact_height_preserve_pdf_mapping(self):
+        self.put({'race_WH':'Yes'})
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=biographic').data,'html.parser')
+        race=page.select_one('select[data-key="race"]')
+        self.assertIsNotNone(race)
+        self.assertEqual(len(race.select('option')),6)
+        self.assertEqual(race.select_one('option[selected]').get('value'),'White')
+        self.assertFalse(page.select('[data-key^="race_"]'))
+        height=page.select_one('.i485-height[role="group"]')
+        self.assertEqual(height.select_one('#i485-height-heading').get('data-question-es'),'Estatura (en pies)')
+        self.assertEqual([i.get('data-key') for i in height.select('input')],['height_ft','height_in'])
+        self.assertEqual(len(page.select('[data-key="height_in"]')),1)
+        self.put({'race_BL':'Yes'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            values,_=managed.pdf_values(case)
+            choices=next(q for q in schema()['questions'] if q['key']=='race')['choices']
+            self.assertEqual({c['state'] for c in choices if values[c['field']]!='/Off'},{'/WH','/BL'})
+        with self.app.app_context():
+            group=next(g for g in managed.client_groups(db.session.get(Case,21)) if g['key']=='biographic')
+        data={f"question_{q['id']}":q['choices'][0]['value'] if q['choices'] else '1' for q in group['questions']}
+        data.update({f'question_{self.q("race")}':'Asian',f'question_{self.q("height_ft")}':'5',
+                     f'question_{self.q("height_in")}':'6','action':'next'})
+        response=self.client.post('/client/cases/21/questionnaire?q=biographic',data=data)
+        self.assertEqual(response.status_code,302)
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            values,_=managed.pdf_values(case)
+            self.assertEqual({c['state'] for c in choices if values[c['field']]!='/Off'},{'/AS'})
+            self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightFeet[0]')['name']],'5')
+            self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
+            self.assertEqual(managed.answers(case)['race_WH'],'Yes')
+
     def test_biographic_section_title_refers_to_applicant(self):
         response=self.client.get('/client/cases/21/questionnaire?q=biographic')
         self.assertEqual(response.status_code,200)
