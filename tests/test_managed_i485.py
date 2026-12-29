@@ -128,6 +128,41 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(db.session.get(Case,21))
             self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
 
+    def test_previous_marriage_is_yes_no_and_only_one_ex_spouse_is_used(self):
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=prior_marriages').data,'html.parser')
+        gate=page.select_one('[data-key="married_more_than_once"]')
+        self.assertEqual(gate.name,'select')
+        self.assertEqual([o.get('value') for o in gate.select('option')],['','Yes','No'])
+        self.assertIn('¿Se ha casado más de una vez?',str(page))
+        self.assertIsNone(page.select_one('[data-key="prior_marriage_count"]'))
+        self.assertIsNone(page.select_one('[data-key="ex2_first"]'))
+        self.put({'prior_marriage_count':'3','ex1_first':'SAVED EX SPOUSE'})
+        with self.app.app_context():
+            db.session.add(CaseQuestion(case_type=CODE,field_key='ex2_first',prompt='Legacy second former spouse'))
+            db.session.commit()
+        self.put({'ex2_first':'RETAINED OLDER SPOUSE'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['married_more_than_once'],'Yes')
+            self.assertIn('ex1_first',[q['key'] for q in managed.questions(case)])
+            self.assertNotIn('ex2_first',[q['key'] for q in managed.questions(case,staff=True)])
+            pdf,notes=managed.pdf_values(case)
+            self.assertEqual(pdf[pdf_field(11,'Pt6Line12_GivenName[0]')['name']],'SAVED EX SPOUSE')
+            self.assertNotIn('RETAINED OLDER SPOUSE',str(notes))
+        response=self.client.post('/client/cases/21/questionnaire?q=prior_marriages',data={
+            f'question_{self.q("married_more_than_once")}':'No','action':'next'})
+        self.assertEqual(response.status_code,302)
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['ex2_first'],'RETAINED OLDER SPOUSE')
+            self.assertNotIn('ex1_first',[q['key'] for q in managed.questions(case)])
+            pdf,_=managed.pdf_values(case)
+            self.assertNotIn(pdf_field(11,'Pt6Line12_GivenName[0]')['name'],pdf)
+        self.put({'married_more_than_once':'Yes'})
+        response=self.client.post('/client/cases/21/questionnaire?q=prior_marriages',data={'action':'next'})
+        self.assertEqual(response.status_code,400)
+        self.assertIn(f'#answer-{self.q("ex1_last")}'.encode(),response.data)
+
     def test_spouse_section_saves_distinct_countries_without_duplicate_answers(self):
         self.put({'marital_status':'Married','spouse_country':'USA'})
         with self.app.app_context():

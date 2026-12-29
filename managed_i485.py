@@ -84,10 +84,12 @@ def install(retire_others=False):
         template = FormTemplate(code=CODE,name=LABEL,description='CAA-only managed I-485, edition 09/18/26',pdf_generation_strategy='managed_acroform')
         db.session.add(template)
     template.is_active = True
-    # Retain the former other-address count for existing case answers.
-    if CaseQuestion.query.filter_by(case_type=CODE,field_key='address_count').first() is None:
-        db.session.add(CaseQuestion(case_type=CODE,field_key='address_count',prompt='Legacy other-address count',
-            input_type='number',client_visible=False,required=False))
+    # Retain former intake counts without deleting their existing answers.
+    for key,prompt in [('address_count','Legacy other-address count'),('prior_marriage_count','Legacy prior-marriage count')]:
+        if CaseQuestion.query.filter_by(case_type=CODE,field_key=key).first() is None:
+            db.session.add(CaseQuestion(case_type=CODE,field_key=key,prompt=prompt,
+                input_type='number',client_visible=False,required=False))
+    CaseQuestion.query.filter_by(case_type=CODE,field_key='prior_marriage_count').update({'client_visible':False})
     for index, spec in enumerate(schema()['questions'] + staff_specs()):
         row = CaseQuestion.query.filter_by(case_type=CODE,field_key=spec['key']).first()
         if row is None:
@@ -120,6 +122,8 @@ def answers(case):
         values['address_count']=str(max(0,int(total)-1)) if total.isdigit() else ''
     elif values.get('address_count','').isdigit():
         values['address_total_count']=str(int(values['address_count'])+1)
+    if 'married_more_than_once' not in values and values.get('prior_marriage_count','').isdigit():
+        values['married_more_than_once']='Yes' if int(values['prior_marriage_count'])>0 else 'No'
     return values
 
 
@@ -404,7 +408,7 @@ def pdf_values(case):
             put(page,state,saved.get(prefix+'_state','')); put(page,zip_code,saved.get(prefix+'_zip',''))
             put(page,province,''); put(page,postal,'')
     put(8,'Pt4Line7_EmployerName[0]',saved.get('work1_employer',''))
-    for group,prefix,count_key,start,ref in [('addresses','address','address_count',2,(4,1,18)),('employment','work','work_count',2,(9,4,7)),('children','child','children_count',3,(12,7,2)),('prior_marriages','ex','prior_marriage_count',2,(11,6,11)),('organizations','org','organization_count',3,(13,9,1))]:
+    for group,prefix,count_key,start,ref in [('addresses','address','address_count',2,(4,1,18)),('employment','work','work_count',2,(9,4,7)),('children','child','children_count',3,(12,7,2)),('organizations','org','organization_count',3,(13,9,1))]:
         count=int(saved.get(count_key,'0') or 0)
         for row in range(start,min(count,15)+1):
             fields=[q for q in specs if q.get('group')==group and q['key'].startswith(prefix+str(row)+'_') and q['value']]

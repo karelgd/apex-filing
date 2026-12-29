@@ -201,19 +201,16 @@ def schema():
     for key,leaf,en,es in [('marriage_city','Pt6Line10_CityTownOfBirth[0]','Marriage city','Ciudad del matrimonio'),('marriage_state','Pt6Line10_State[0]','Marriage state / province','Estado / provincia del matrimonio'),('marriage_country','Pt6Line10_Country[0]','Marriage country','País del matrimonio'),('marriage_date','Pt5Line8_DateofBirth[2]','Marriage date (MM/DD/YYYY)','Fecha del matrimonio (MM/DD/AAAA)')]:
         add(key,en,es,(11,leaf))
     yesno('spouse_apply','Is your spouse also applying for an I-485?','¿Su cónyuge también solicita un I-485?',11,'Pt6Line11_YN')
-    group('prior_marriages','Prior marriages','Matrimonios anteriores',11)
-    add('prior_marriage_count','How many prior marriages have ended?','¿Cuántos matrimonios anteriores han terminado?',kind='number',minimum=0,maximum=MAX_ROWS)
-    for row in range(1,MAX_ROWS+1):
-        condition={'prior_marriage_count':{'at_least':row}}
-        block=f'Prior marriage {row} / Matrimonio anterior {row}'
-        names(f'ex{row}',11,[f'Pt6Line12_{c}[0]' if row==1 else None for c in ('FamilyName','GivenName','MiddleName')],when=condition,block=block)
-        for key,leaf,en,es in [('dob','Pt5Line8_DateofBirth[3]','Former spouse date of birth','Fecha de nacimiento del excónyuge'),('birth_country','Pt6Line14_Country[0]','Country of birth','País de nacimiento'),('citizenship','Pt6Line15_Country[0]','Country of citizenship','País de ciudadanía'),('date','Pt6Line16_DateofBirth[0]','Marriage date','Fecha del matrimonio'),('city','Pt6Line10_CityTownOfBirth[1]','Marriage city','Ciudad del matrimonio'),('state','Pt6Line10_State[1]','Marriage state / province','Estado / provincia del matrimonio'),('country','Pt6Line10_Country[1]','Marriage country','País del matrimonio'),('end_city','Pt6Line18_CityTownOfBirth[0]','City where marriage ended','Ciudad donde terminó el matrimonio'),('end_state','Pt6Line18_State[0]','State / province where marriage ended','Estado / provincia donde terminó'),('end_country','Pt6Line18_Country[0]','Country where marriage ended','País donde terminó'),('end_date','Pt6Line16_DateofBirth[1]','Date marriage ended','Fecha en que terminó')]:
-            add(f'ex{row}_{key}',en,es,(11,leaf) if row==1 else None,when=condition,block=block)
-        labels={'/1':('Annulled','Anulado'),'/2':('Divorced','Divorciado'),'/3':('Spouse deceased','Cónyuge fallecido'),'/4':('Other','Otro')}
-        choices=button_choices(11,'Pt6Line19_MaritalStatus',labels)
-        if row>1:
-            choices=[{k:v for k,v in c.items() if k not in ('field','state')} for c in choices]
-        add(f'ex{row}_ended','How did the marriage end?','¿Cómo terminó el matrimonio?',kind='select',choices=choices,when=condition,block=block)
+    group('prior_marriages','Previous marriage','Matrimonio anterior',11)
+    yesno('married_more_than_once','Have you been married more than once?','¿Se ha casado más de una vez?')
+    condition={'married_more_than_once':'Yes'}
+    block='Immediately previous marriage / Matrimonio inmediatamente anterior'
+    names('ex1',11,[f'Pt6Line12_{c}[0]' for c in ('FamilyName','GivenName','MiddleName')],when=condition,block=block)
+    for key,leaf,en,es in [('dob','Pt5Line8_DateofBirth[3]','Former spouse date of birth','Fecha de nacimiento del excónyuge'),('birth_country','Pt6Line14_Country[0]','Country of birth','País de nacimiento'),('citizenship','Pt6Line15_Country[0]','Country of citizenship','País de ciudadanía'),('date','Pt6Line16_DateofBirth[0]','Marriage date','Fecha del matrimonio'),('city','Pt6Line10_CityTownOfBirth[1]','Marriage city','Ciudad del matrimonio'),('state','Pt6Line10_State[1]','Marriage state / province','Estado / provincia del matrimonio'),('country','Pt6Line10_Country[1]','Marriage country','País del matrimonio'),('end_city','Pt6Line18_CityTownOfBirth[0]','City where marriage ended','Ciudad donde terminó el matrimonio'),('end_state','Pt6Line18_State[0]','State / province where marriage ended','Estado / provincia donde terminó'),('end_country','Pt6Line18_Country[0]','Country where marriage ended','País donde terminó'),('end_date','Pt6Line16_DateofBirth[1]','Date marriage ended','Fecha en que terminó')]:
+        add(f'ex1_{key}',en,es,(11,leaf),when=condition,block=block)
+    labels={'/1':('Annulled','Anulado'),'/2':('Divorced','Divorciado'),'/3':('Spouse deceased','Cónyuge fallecido'),'/4':('Other','Otro')}
+    choices=button_choices(11,'Pt6Line19_MaritalStatus',labels)
+    add('ex1_ended','How did the marriage end?','¿Cómo terminó el matrimonio?',kind='select',choices=choices,when=condition,block=block)
     group('children_count','Your children','Sus hijos',12)
     add('children_count','How many living children do you have, including adopted children and stepchildren of any age?','¿Cuántos hijos vivos tiene, incluidos hijos adoptivos e hijastros de cualquier edad?',(12,'Pt6Line1_TotalChildren[0]'),kind='number',minimum=0,maximum=MAX_ROWS)
     group('children','Your children’s details','Datos de sus hijos',12)
