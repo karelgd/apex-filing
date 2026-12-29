@@ -109,6 +109,25 @@ class I485CaaTest(unittest.TestCase):
             self.assertFalse(record.client_visible)
             self.assertEqual(CaseAnswer.query.filter_by(case_id=21,question_id=record.id).one().answer_text,'Yes')
 
+    def test_address_history_unit_input_is_consistent_and_saved_type_is_preserved(self):
+        self.put({'address_total_count':'3','address1_unit':'2','address1_unit_type':'Apartment'})
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=addresses').data,'html.parser')
+        self.assertIsNone(page.select_one('[data-key="address1_unit_type"]'))
+        for row in (1,2):
+            self.assertIsNotNone(page.select_one(f'[data-key="address{row}_unit"]'))
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            specs=managed.questions(case,staff=True)
+            self.assertIn('address1_unit_type',[q['key'] for q in specs])
+            self.assertNotIn('address1_unit_type',[q['key'] for q in managed.questions(case)])
+            values,_=managed.pdf_values(case)
+            self.assertEqual(values[pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name']],'/APT')
+            self.assertEqual(values[pdf_field(4,'Pt1Line18_PriorAddress_Number[0]')['name']],'2')
+        self.put({'address_total_count':'1'})
+        with self.app.app_context():
+            values,_=managed.pdf_values(db.session.get(Case,21))
+            self.assertNotIn(pdf_field(4,'Pt1Line18_PriorAddress_Unit[0]')['name'],values)
+
     def test_pdf_caa_alignment_explanations_overflow_and_no_example_data(self):
         self.put({'name_first':'SAMPLE','name_last':'TEST','alien':'123456789','caa_basis':'Cuban native or citizen',
             'has_ssn':'Yes','ssn':'123456789','weight':'150','detained':'Yes','detained_details':'Fictional detention details. '*100,

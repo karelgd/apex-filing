@@ -270,7 +270,7 @@ def schema():
                 state=next(s for s in f['states'] if s!='/Off')
                 en,es={'APT':('Apartment','Apartamento'),'STE':('Suite','Suite'),'FLR':('Floor','Piso')}[state.strip('/ ')]
                 choices.append(dict(value=en,en=en,es=es,field=f['name'],state=state))
-        add(prefix+'_unit_type','Unit type (if any)','Tipo de unidad (si tiene)',kind='select',choices=choices,when=unit['when'],block=unit.get('block'),optional=True)
+        add(prefix+'_unit_type','Unit type (if any)','Tipo de unidad (si tiene)',kind='select',choices=choices,when=unit['when'],block=unit.get('block'),optional=True,staff=prefix=='address1')
         inserted=questions.pop()
         questions.insert(questions.index(unit),inserted)
         selected_group['fields'].remove(inserted['key'])

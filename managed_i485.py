@@ -128,9 +128,9 @@ def questions(case, staff=False):
     specs = schema()['questions'] + (staff_specs() if staff else [])
     result = []
     for spec in specs:
-        if spec.get('hidden'):
+        if spec.get('hidden') or spec.get('staff') and not staff:
             continue
-        if not spec.get('staff') and not active(spec, values):
+        if spec.get('group') and not active(spec, values):
             continue
         if spec['key'] not in records:
             abort(503,description='This I-485 edition has not been installed.')
@@ -153,7 +153,7 @@ def client_groups(case):
     for group in schema()['groups']:
         if not matches(group['when'],values):
             continue
-        specs = [q for q in schema()['questions'] if q['group']==group['key'] and not q.get('hidden')]
+        specs = [q for q in schema()['questions'] if q['group']==group['key'] and not (q.get('hidden') or q.get('staff'))]
         if not any(matches(q['when'],values) for q in specs):
             continue
         fields = [dict(q,id=records[q['key']],value=values.get(q['key'], 'USA' if q['key'] in ('current_country','mail_country') else '')) for q in specs]
