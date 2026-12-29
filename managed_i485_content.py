@@ -135,7 +135,7 @@ def schema():
     add('mail_care','In care of (if any)','A nombre de (si aplica)',(3,'Pt1Line18_CurrentInCareOfName[0]'),optional=True)
     address('mail',3,['Pt1Line18_CurrentStreetNumberName[0]','Pt1Line18_CurrentAptSteFlrNumber[0]','Pt1Line18_CurrentCityOrTown[0]','Pt1Line18_CurrentState[0]','Pt1Line18_CurrentZipCode[0]',None])
     group('history_count','Address history','Historial de direcciones',4)
-    add('address_count','How many other addresses have you lived at in the past five years?','¿En cuántas otras direcciones ha vivido durante los últimos cinco años?',kind='number',minimum=0,maximum=MAX_ROWS)
+    add('address_total_count','How many addresses have you lived at in the past five years? (e.g., 3)','¿En cuántas direcciones ha vivido durante los últimos cinco años? (Ej: 3)',kind='number',minimum=1,maximum=MAX_ROWS+1)
     yesno('has_foreign_address','Have you lived outside the United States for more than one year?','¿Ha vivido fuera de Estados Unidos durante más de un año?')
     group('addresses','Your other addresses in the past five years','Sus otras direcciones durante los últimos cinco años',4)
     prior=['Pt1Line18_PriorStreetName[0]','Pt1Line18_PriorAddress_Number[0]','Pt1Line18_PriorCity[0]','Pt1Line18_PriorProvince[0]','Pt1Line18_PriorPostalCode[0]','Pt1Line18_PriorCountry[0]','Pt1Line18_PriorDateFrom[0]','Pt1Line18PriorDateTo[0]']

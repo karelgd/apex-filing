@@ -83,6 +83,10 @@ def install(retire_others=False):
         template = FormTemplate(code=CODE,name=LABEL,description='CAA-only managed I-485, edition 09/18/26',pdf_generation_strategy='managed_acroform')
         db.session.add(template)
     template.is_active = True
+    # Retain the former other-address count for existing case answers.
+    if CaseQuestion.query.filter_by(case_type=CODE,field_key='address_count').first() is None:
+        db.session.add(CaseQuestion(case_type=CODE,field_key='address_count',prompt='Legacy other-address count',
+            input_type='number',client_visible=False,required=False))
     for index, spec in enumerate(schema()['questions'] + staff_specs()):
         row = CaseQuestion.query.filter_by(case_type=CODE,field_key=spec['key']).first()
         if row is None:
@@ -106,7 +110,13 @@ def install(retire_others=False):
 
 def answers(case):
     records = {q.id:q.field_key for q in CaseQuestion.query.filter_by(case_type=CODE)}
-    return {records[a.question_id]:a.answer_text or '' for a in case.answers if a.question_id in records}
+    values = {records[a.question_id]:a.answer_text or '' for a in case.answers if a.question_id in records}
+    if 'address_total_count' in values:
+        total=values['address_total_count']
+        values['address_count']=str(max(0,int(total)-1)) if total.isdigit() else ''
+    elif values.get('address_count','').isdigit():
+        values['address_total_count']=str(int(values['address_count'])+1)
+    return values
 
 
 def questions(case, staff=False):

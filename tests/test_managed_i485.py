@@ -75,6 +75,26 @@ class I485CaaTest(unittest.TestCase):
             self.assertNotIn(staff,managed.answers(db.session.get(Case,21)))
         self.assertIn(self.client.get('/cases/21/review').status_code,(302,403))
 
+    def test_total_address_count_includes_current_and_preserves_legacy_answers(self):
+        self.put({'address_count':'3','address3_street':'SAVED THIRD ADDRESS'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['address_total_count'],'4')
+            self.assertIn('address3_street',[q['key'] for q in managed.questions(case)])
+        self.put({'address_total_count':'3'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertEqual(managed.answers(case)['address_count'],'2')
+            self.assertIn('address2_street',[q['key'] for q in managed.questions(case)])
+            self.assertNotIn('address3_street',[q['key'] for q in managed.questions(case)])
+            self.assertEqual(managed.answers(case)['address3_street'],'SAVED THIRD ADDRESS')
+        self.put({'address_total_count':'1'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            self.assertNotIn('addresses',[g['key'] for g in managed.client_groups(case)])
+            values,_=managed.pdf_values(case)
+            self.assertEqual(values[pdf_field(4,'Pt1Line18_last5yrs_YN[0]')['name']],'/Y')
+
     def test_pdf_caa_alignment_explanations_overflow_and_no_example_data(self):
         self.put({'name_first':'SAMPLE','name_last':'TEST','alien':'123456789','caa_basis':'Cuban native or citizen',
             'has_ssn':'Yes','ssn':'123456789','weight':'150','detained':'Yes','detained_details':'Fictional detention details. '*100,
