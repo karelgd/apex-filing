@@ -16,6 +16,12 @@
 .i485-wide, .i485-block-title { grid-column: 1 / -1; }
 .i485-block-title { margin: 10px 0 0; padding-top: 16px; border-top: 1px solid #d9dfe8; font-size: 15px; line-height: 1.4; }
 .i485-fields [hidden] { display: none; }
+@media (min-width: 701px) {
+  .i485-fields { row-gap: 6px; align-items: stretch; }
+  .i485-fields .managed-answer { display: grid; grid-template-rows: subgrid; grid-row: span 2; align-self: stretch; margin-bottom: 10px; }
+  .managed-i485 .i485-fields .managed-answer .form-label { margin-bottom: 0; }
+  .i485-fields .form-control, .i485-fields .form-select { align-self: start; }
+}
 @media (max-width: 700px) {
   .managed-client-layout.managed-i485 { grid-template-columns: minmax(0,1fr); gap: 16px; }
   .managed-i485-title { font-size: 20px; }
