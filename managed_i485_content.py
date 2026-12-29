@@ -249,7 +249,9 @@ def schema():
         ('detained','Have you ever been arrested, cited, charged or detained anywhere, including when entering the U.S. or in your country in connection with your asylum claim?','¿Ha sido arrestado, citado, acusado o detenido en algún lugar, incluso al entrar a Estados Unidos o en su país por motivos relacionados con su solicitud de asilo?','Pt8Line22_YesNo',22)]
     for key,en,es,stem,item in screenings:
         yesno(key,en,es,14,stem)
-        add(key+'_details','Explain what happened, dates, places, reasons and outcome. Mention any available records.','Explique lo ocurrido, fechas, lugares, motivos y resultado. Mencione los documentos disponibles.',kind='textarea',when={key:'Yes'},supplement=(14,9,item),note_title=en)
+        detail_en='State the date you submitted your asylum application and the case number.' if key=='relief' else 'Explain what happened, dates, places, reasons and outcome. Mention any available records.'
+        detail_es='Mencione la fecha en que sometió el asilo y el número de caso.' if key=='relief' else 'Explique lo ocurrido, fechas, lugares, motivos y resultado. Mencione los documentos disponibles.'
+        add(key+'_details',detail_en,detail_es,kind='textarea',when={key:'Yes'},supplement=(14,9,item),note_title=en)
     yesno('crime','Have you ever committed a crime anywhere, even without an arrest or conviction?','¿Ha cometido algún delito en cualquier país, aunque no haya sido arrestado ni condenado?',15,'Pt9Line23_YesNo')
     add('crime_details','Describe each incident, date, location, charges, outcome, sentence or detention, and available records.','Describa cada incidente, fecha, lugar, cargos, resultado, sentencia o detención, y documentos disponibles.',kind='textarea',when={'crime':'Yes'},supplement=(15,9,23),note_title='Criminal history')
     group('contact','Contact information','Información de contacto',22)

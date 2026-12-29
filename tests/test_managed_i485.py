@@ -161,6 +161,22 @@ class I485CaaTest(unittest.TestCase):
             self.assertEqual(values[pdf_field(13,'Pt7Line3_HeightInches[0]')['name']],'6')
             self.assertEqual(managed.answers(case)['race_WH'],'Yes')
 
+    def test_asylum_followup_requests_filing_date_and_case_number(self):
+        self.put({'relief':'Yes','relief_details':'Filed 01/02/2025, case SAMPLE-123.'})
+        page=BeautifulSoup(self.client.get('/client/cases/21/questionnaire?q=screening').data,'html.parser')
+        field=page.select_one('[data-key="relief_details"]')
+        label=page.select_one(f'label[for="{field.get("id")}"]')
+        self.assertEqual(label.get('data-question-es'),'Mencione la fecha en que sometió el asilo y el número de caso.')
+        specs={q['key']:q for q in schema()['questions']}
+        self.assertIn('Explain what happened',specs['detained_details']['en'])
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            _,notes=managed.pdf_values(case)
+            self.assertIn('Filed 01/02/2025, case SAMPLE-123.',str(notes))
+        self.put({'relief':'No'})
+        with self.app.app_context():
+            self.assertNotIn('relief_details',[q['key'] for q in managed.questions(db.session.get(Case,21))])
+
     def test_organization_question_mentions_military_service(self):
         response=self.client.get('/client/cases/21/questionnaire?q=organizations')
         self.assertEqual(response.status_code,200)
