@@ -171,11 +171,12 @@ class I485CaaTest(unittest.TestCase):
             self.assertNotIn('documentos disponibles',spec['es'].lower())
             self.assertNotIn('available records',spec['en'].lower())
 
-    def test_detention_question_refers_to_asylum_application(self):
+    def test_detention_question_covers_all_locations_with_immigration_and_asylum_examples(self):
         response=self.client.get('/client/cases/21/questionnaire?q=screening')
         self.assertEqual(response.status_code,200)
-        self.assertIn('¿En su solicitud de asilo, usted dijo que había sido detenido alguna vez?'.encode(),response.data)
-        self.assertIn(b'In your asylum application, did you state that you had ever been detained?',response.data)
+        self.assertIn('¿Ha sido arrestado, citado, acusado o detenido en algún lugar? (Esto incluye al entrar a Estados Unidos por inmigración o en su país por motivos relacionados con lo que puso en su solicitud de asilo).'.encode(),response.data)
+        self.assertIn(b'Have you ever been arrested, cited, charged or detained anywhere?',response.data)
+        self.assertNotIn('¿En su solicitud de asilo, usted dijo que había sido detenido alguna vez?'.encode(),response.data)
 
     def test_asylum_followup_requests_filing_date_and_case_number(self):
         self.put({'relief':'Yes','relief_details':'Filed 01/02/2025, case SAMPLE-123.'})
