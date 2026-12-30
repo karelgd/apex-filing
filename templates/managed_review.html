@@ -1,33 +1,32 @@
 {% extends 'base.html' %}
+{% macro icon(name) %}<svg class="pdf-icon" aria-hidden="true"><use href="{{ url_for('static',filename='vendor/lucide/sidebar-icons.svg') }}#icon-{{ name }}"></use></svg>{% endmacro %}
 {% block content %}
-<div class="managed-heading"><div><h1 class="h3">{{ form_name|default('I-589') }} · Review answers</h1><p class="text-secondary">{{ case.client.full_name }} · Edition {{ edition }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('case_list') }}">Back to cases</a></div>
-{% if caa_review %}<div class="alert alert-warning">Unasked eligibility answers are proposed defaults, not verified client answers. Review every proposed No and any positive disclosure. Detention and criminal history may require different answers to individual questions. This questionnaire does not determine CAA eligibility.</div>{% endif %}
-{% if i485_error %}<div class="alert alert-danger" role="alert">{{ i485_error }}</div>{% endif %}
-{% if translation_enabled %}<div class="alert alert-info d-flex gap-3 align-items-center flex-wrap" id="translation-status" role="status" data-url="{{ url_for('managed_form_translate', case_id=case.id) }}"><span>Checking English translations...</span><button class="btn btn-outline-primary btn-sm" type="button" hidden>Retry translation</button></div>{% endif %}
-<div class="managed-review">
-  <form method="post" {% if caa_review %}class="caa-review-form"{% endif %}>
-    {% if answer_error %}<div class="alert alert-danger" role="alert">{{ answer_error.en }}</div>{% endif %}
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for group in questions|groupby('page') %}
-    <details class="managed-section" {% if loop.first %}open{% endif %}>
-      <summary>{{ group.list[0].section_en }} <span class="text-secondary">· PDF page {{ group.grouper }}</span></summary>
-      <div class="managed-review-answers">{% for question in group.list %}{% if question.original_value is defined %}{% include '_managed_translation_answer.html' %}{% else %}{% include '_managed_answer.html' %}{% endif %}{% endfor %}</div>
-    </details>
-    {% endfor %}
-    <div class="managed-actions">
-      {% if caa_review %}<label class="d-flex gap-2 align-items-start"><input class="form-check-input" type="checkbox" name="review_confirmed" value="yes"><span>I reviewed the CAA filing category, each proposed or omitted eligibility answer, and all positive disclosures.</span></label>{% endif %}
-      <button class="btn btn-primary">Save review edits</button>
-      {% if can_generate_forms_for_current_user() %}<button class="btn btn-success" formaction="{{ url_for('generate_form', case_id=case.id) }}">Save and download PDF</button>{% endif %}
-    </div>
-  </form>
-  <div class="managed-preview">
-    <div class="d-flex gap-3 align-items-center mb-2"><label for="preview-page">PDF page</label><select id="preview-page" class="form-select w-auto">{% for number in range(1,(page_count|default(12))+1) %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select><a href="{{ url_for('managed_form_preview', case_id=case.id) }}" target="_blank" rel="noopener">Open filled PDF</a></div>
-    <div class="managed-page-scroll" aria-busy="true">
-      <div id="preview-status" class="managed-preview-status" role="status"><span>Loading page 1...</span><button type="button" class="btn btn-outline-secondary btn-sm" id="preview-retry" hidden>Retry</button></div>
-      <img id="managed-page-image" data-form-name="{{ form_name|default('I-589') }}" data-page-url="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled {{ form_name|default('I-589') }} page 1" hidden>
-      <noscript><img src="{{ url_for('managed_form_page', case_id=case.id, page_number=1) }}" alt="Filled {{ form_name|default('I-589') }} page 1"></noscript>
-    </div>
+<div class="managed-heading"><div><h1 class="h3">{{ form_name|default('I-589') }} · Review document</h1><p class="text-secondary">{{ case.client.full_name }} · Edition {{ edition }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('case_list') }}">Back to cases</a></div>
+{% if caa_review %}<div class="alert alert-warning">Unasked eligibility answers are proposed defaults, not verified client answers. Review every proposed No and any positive disclosure. This questionnaire does not determine CAA eligibility.</div>{% endif %}
+{% if i485_error or answer_error %}<div class="alert alert-danger" role="alert">{{ i485_error or answer_error.en }}</div>{% endif %}
+{% if editor_stale %}<div class="alert alert-warning" role="alert">The client's answers changed after the last PDF review. Previous PDF corrections are not applied. Review and save this current version before downloading.</div>{% endif %}
+{% if translation_enabled %}<div class="alert alert-info d-flex gap-3 align-items-center flex-wrap" id="translation-status" role="status" data-url="{{ url_for('managed_form_translate',case_id=case.id) }}"><span>Checking English translations...</span><button class="btn btn-outline-primary btn-sm" type="button" hidden>Retry translation</button></div>{% endif %}
+<div class="managed-review pdf-review">
+<form method="post" id="pdf-review-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="pdf_editor" value="1">
+  <input type="hidden" name="pdf_revision" value="{{ editor_token }}">
+  <input type="hidden" name="pdf_changes" id="pdf-changes" value="{}">
+  <input type="hidden" name="pdf_reset" id="pdf-reset" value="0">
+  <div class="pdf-toolbar" role="toolbar" aria-label="PDF review">
+    <div class="pdf-toolgroup"><button type="button" id="pdf-previous" title="Previous page" aria-label="Previous page">&#8592;</button><label class="visually-hidden" for="preview-page">PDF page</label><select id="preview-page">{% for page in editor_pages %}<option value="{{ loop.index }}">Page {{ loop.index }} of {{ editor_pages|length }}</option>{% endfor %}</select><button type="button" id="pdf-next" title="Next page" aria-label="Next page">&#8594;</button></div>
+    <div class="pdf-toolgroup"><button type="button" id="pdf-zoom-out" title="Zoom out" aria-label="Zoom out">&#8722;</button><output id="pdf-zoom">100%</output><button type="button" id="pdf-zoom-in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" id="pdf-fit" title="Fit page width">Fit</button></div>
+    <div class="pdf-toolgroup"><button type="button" id="pdf-undo" title="Undo" aria-label="Undo">&#8630;</button><button type="button" id="pdf-redo" title="Redo" aria-label="Redo">&#8631;</button></div>
+    <button type="button" id="pdf-reset-button" title="Discard PDF corrections and restore questionnaire-generated values">Reset corrections</button>
+    {% if translation_enabled %}<button type="button" id="pdf-translations">{{ icon('languages') }} English drafts</button>{% endif %}
+    <span id="pdf-save-status" role="status">Saved</span><button type="submit" class="btn btn-primary">{{ icon('file-pen-line') }} Save</button>
+    {% if can_generate_forms_for_current_user() %}<button type="submit" class="btn btn-success" formaction="{{ url_for('generate_form',case_id=case.id) }}">{{ icon('file-text') }} Download PDF</button>{% endif %}
   </div>
-</div>
+  {% if caa_review %}<div class="pdf-filing"><label for="pdf-filing-category">CAA filing category</label><select id="pdf-filing-category" name="caa_basis"><option value="">Select category</option>{% for question in questions if question.key == 'caa_basis' %}{% for choice in question.choices %}<option value="{{ choice.value }}" {% if question.value==choice.value %}selected{% endif %}>{{ choice.label_en }}</option>{% endfor %}{% endfor %}</select></div><label class="pdf-confirm"><input type="checkbox" name="review_confirmed" value="yes"> I reviewed the CAA filing category, each proposed or omitted eligibility answer, and all positive disclosures.</label>{% endif %}
+  <div id="pdf-workspace" tabindex="-1"><div id="pdf-load-status" role="status">Loading document...</div><div id="pdf-sheet" hidden><img id="managed-page-image" alt="PDF page" data-page-url="{{ url_for('managed_form_page',case_id=case.id,page_number=1,editor=1) }}"><div id="pdf-fields"></div></div></div>
+  <dialog id="pdf-answer-dialog"><div class="pdf-dialog-heading"><strong id="pdf-answer-label">Edit answer</strong><button type="button" id="pdf-answer-close" aria-label="Close">&#215;</button></div><textarea id="pdf-answer-text" rows="12"></textarea><div class="pdf-dialog-actions"><button type="button" id="pdf-answer-apply" class="btn btn-primary">Apply</button></div></dialog>
+  <dialog id="pdf-translation-dialog"><div class="pdf-dialog-heading"><strong>English drafts and original answers</strong><button type="button" id="pdf-translation-close" aria-label="Close">&#215;</button></div><div class="pdf-translation-content">{% for question in questions %}{% if question.original_value is defined %}{% include '_managed_translation_answer.html' %}{% endif %}{% endfor %}</div><div class="pdf-dialog-actions"><button type="button" id="pdf-translation-done" class="btn btn-primary">Done</button></div></dialog>
+</form></div>
+<script id="pdf-editor-data" type="application/json">{{ {'fields':editor_fields,'pages':editor_pages}|tojson }}</script>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=translations">{% if caa_review %}<link rel="stylesheet" href="{{ url_for('static',filename='managed_i485.css') }}?v=4">{% endif %}<script src="{{ url_for('static', filename='managed_review.js') }}?v=3"></script>{% if translation_enabled %}<script src="{{ url_for('static', filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='managed_pdf_editor.css') }}?v=1"><script src="{{ url_for('static',filename='managed_pdf_editor.js') }}?v=1"></script>{% if translation_enabled %}<script src="{{ url_for('static',filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}

@@ -84,11 +84,12 @@ class I485TranslationTest(unittest.TestCase):
             self.assertIn('Occupation: Electrician',str(notes))
             self.assertIn(((14,9,22),'I was detained on entry.'),notes)
             self.assertEqual(managed.answers(case)['work1_occupation'],'Maestro')
-        with patch('managed_i485.render_pdf',return_value=(ASSETS/'i485-caa-20260918.pdf').read_bytes()):
-            page=BeautifulSoup(self.web.get('/cases/21/review').data,'html.parser')
+        page=BeautifulSoup(self.web.get('/cases/21/review').data,'html.parser')
         self.assertEqual(page.select_one(f'[name="translation_{self.q("work1_occupation")}"]').get('value'),'Teacher')
         self.assertIn('Maestro',page.get_text())
-        self.assertIsNotNone(page.select_one(f'[name="question_{self.q("foreign_street")}"]'))
+        editor_data=json.loads(page.select_one('#pdf-editor-data').string)
+        foreign=next(q for q in managed.schema()['questions'] if q['key']=='foreign_street')
+        self.assertEqual(next(f['value'] for f in editor_data['fields'] if f['name']==foreign['fields'][0]),'Calle Privada 24')
 
     def test_manual_review_preserves_original_and_missing_or_stale_english_blocks_generation(self):
         self.choose('decline')

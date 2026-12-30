@@ -75,7 +75,7 @@ class PreviewTest(unittest.TestCase):
         from threading import Event
         from time import sleep
         started, release = Event(), Event()
-        def render(case):
+        def render(case, review_edits=True):
             started.set()
             self.assertTrue(release.wait(10))
             return b'SHARED PDF'

@@ -6806,10 +6806,15 @@ def register_routes(app, csrf):
             abort(404)
         import fitz
         from managed_preview import preview_pdf
-        with fitz.open(stream=preview_pdf(case), filetype="pdf") as document:
+        data = preview_pdf(case)
+        editor = request.args.get('editor') == '1'
+        if editor:
+            from managed_pdf_editor import editable_pdf
+            data = editable_pdf(data, case.case_type)
+        with fitz.open(stream=data, filetype="pdf") as document:
             if page_number < 1 or page_number > len(document):
                 abort(404)
-            data = document[page_number-1].get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).tobytes("png")
+            data = document[page_number-1].get_pixmap(matrix=fitz.Matrix(1.5, 1.5), annots=not editor).tobytes("png")
         response = send_file(BytesIO(data), mimetype="image/png")
         response.headers["Cache-Control"] = "no-store"
         return response

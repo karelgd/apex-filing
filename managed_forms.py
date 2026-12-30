@@ -408,15 +408,19 @@ def review(case, generate=False):
     questions = [q for q in apply_branches(flat, flat, workflow_values(case)) if q["key"] not in {"i589_320", "i589_322"}]
     if request.method == "POST":
         try:
-            if managed_translation.enabled(case):
+            import managed_pdf_editor
+            pdf_edit = managed_pdf_editor.save(case)
+            if not pdf_edit and managed_translation.enabled(case):
                 managed_translation.save_english(case, questions)
-            save_answers(case, [q for q in questions if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
+            if not pdf_edit:
+                save_answers(case, [q for q in questions if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
         except QuestionAnswerError as error:
             db.session.rollback()
             for spec in questions:
                 spec["value"] = request.form.get(f"question_{spec['id']}", spec["value"])
             return review_page(case, questions, answer_error=error), 400
         if generate:
+            managed_pdf_editor.ensure_current(case)
             if managed_translation.enabled(case) and managed_translation.missing(case, managed_translation.active_questions(case)):
                 db.session.commit()
                 flash("English translations are still missing. Complete and review them before generating the PDF.", "warning")
@@ -442,17 +446,19 @@ def review(case, generate=False):
             db.session.commit()
             return send_file(BytesIO(data), mimetype="application/pdf", as_attachment=True, download_name="I-589-07-28-26.pdf")
         db.session.commit()
+        if pdf_edit and request.accept_mimetypes.best == 'application/json':
+            from flask import jsonify
+            return jsonify(saved=True)
         flash("Review edits saved.", "success")
         return redirect(url_for("case_review", case_id=case.id))
     return review_page(case, questions)
 
 
 def review_page(case, questions, answer_error=None):
-    from managed_preview import preview_pdf
-    page_count = len(PdfReader(BytesIO(preview_pdf(case))).pages)
+    from managed_pdf_editor import context
     return render_template("managed_review.html", case=case, questions=managed_translation.decorate(case, questions),
                            translation_enabled=managed_translation.enabled(case),
-                           edition=catalogue()["edition"], answer_error=answer_error, page_count=page_count)
+                           edition=catalogue()["edition"], answer_error=answer_error, **context(case))
 
 
 def pdf_questions(case):
@@ -483,10 +489,10 @@ def pdf_questions(case):
     return managed_translation.pdf_values(case, questions)
 
 
-def render_pdf(case):
+def render_pdf(case, review_edits=True):
     if case.case_type != CODE:
         from managed_i485 import render_pdf as i485_pdf
-        return i485_pdf(case)
+        return i485_pdf(case, review_edits=review_edits)
     import fitz
     source = ASSETS / "i589-20260728.pdf"
     reader = PdfReader(str(source))
@@ -544,4 +550,5 @@ def render_pdf(case):
         writer.append(PdfReader(buffer))
     output = BytesIO()
     writer.write(output)
-    return output.getvalue()
+    from managed_pdf_editor import apply
+    return apply(case, output.getvalue()) if review_edits else output.getvalue()

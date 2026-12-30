@@ -322,17 +322,21 @@ def review(case,generate=False):
     error=None
     if request.method=='POST':
         try:
-            if managed_translation.enabled(case):
+            import managed_pdf_editor
+            pdf_edit=managed_pdf_editor.save(case)
+            if not pdf_edit and managed_translation.enabled(case):
                 managed_translation.save_english(case,specs)
-            save(case,[q for q in specs if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
+            if not pdf_edit:
+                save(case,[q for q in specs if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
             if generate:
+                managed_pdf_editor.ensure_current(case)
                 if request.form.get('review_confirmed')!='yes':
                     raise AnswerError('Confirm review of the CAA category, proposed No answers and all positive disclosures before downloading.')
                 values=answers(case)
-                for key in ('visa_denied','court','relief','detained','crime'):
+                for key in (() if pdf_edit else ('visa_denied','court','relief','detained','crime')):
                     if values.get(key)=='Yes' and not values.get(key+'_details','').strip():
                         raise AnswerError('Each positive screening answer needs an explanation for Part 14.')
-                for spec in questions(case,staff=True):
+                for spec in ([] if pdf_edit else questions(case,staff=True)):
                     if spec.get('detail_for') and not spec['value'].strip():
                         raise AnswerError('Save and explain each additional positive eligibility answer before downloading.')
                 if not values.get('caa_basis'):
@@ -341,6 +345,8 @@ def review(case,generate=False):
                     db.session.commit()
                     raise AnswerError('English drafts are missing. Wait for translation or enter the English drafts manually, then review before downloading.')
                 data=render_pdf(case)
+                if pdf_edit:
+                    managed_pdf_editor.validate_i485_disclosures(data)
                 folder=Path(current_app.config['UPLOAD_FOLDER'])/'cases'/str(case.id)/'generated'
                 folder.mkdir(parents=True,exist_ok=True)
                 path=folder/f'i485-caa-20260918-{uuid.uuid4().hex}.pdf'
@@ -353,14 +359,18 @@ def review(case,generate=False):
                 db.session.commit()
                 return send_file(BytesIO(data),mimetype='application/pdf',as_attachment=True,download_name='I-485-CAA-09-18-26.pdf')
             db.session.commit()
+            if pdf_edit and request.accept_mimetypes.best == 'application/json':
+                from flask import jsonify
+                return jsonify(saved=True)
             return redirect(url_for('case_review',case_id=case.id))
         except AnswerError as exc:
             db.session.rollback()
             error=str(exc)
     specs=questions(case,staff=True)
+    from managed_pdf_editor import context
     return render_template('managed_review.html',case=case,questions=managed_translation.decorate(case,[dict(q,choices=[dict(c,label=c['value'],label_en=c['en'],label_es=c['es']) for c in q['choices']]) for q in specs]),
         form_name='I-485 CAA',edition='09/18/26',translation_enabled=managed_translation.enabled(case),answer_error=None,i485_error=error,
-        caa_review=True,page_count=len(PdfReader(BytesIO(render_pdf(case))).pages)),400 if error else 200
+        caa_review=True,**context(case)),400 if error else 200
 
 
 def appearance(writer,obj,lines,boxed=False):
@@ -459,7 +469,7 @@ def continuation_label(question):
     return labels[suffix]
 
 
-def render_pdf(case):
+def render_pdf(case, review_edits=True):
     from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
     from reportlab.lib.styles import getSampleStyleSheet
     values,notes=pdf_values(case)
@@ -504,4 +514,5 @@ def render_pdf(case):
             writer.add_page(page)
     output=BytesIO()
     writer.write(output)
-    return output.getvalue()
+    from managed_pdf_editor import apply
+    return apply(case, output.getvalue()) if review_edits else output.getvalue()

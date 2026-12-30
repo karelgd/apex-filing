@@ -17,6 +17,7 @@
     disabled: 'Automatic translation is disabled.'
   };
   async function translate(retry) {
+    if (form.id === 'pdf-review-form') form.inert = true;
     button.hidden = true;
     text.textContent = 'Preparing English translations...';
     try {
@@ -38,6 +39,8 @@
       text.textContent = messages.failed;
       button.hidden = false;
       button.onclick = () => translate(true);
+    } finally {
+      if (form.id === 'pdf-review-form') form.inert = false;
     }
   }
   translate(false);
