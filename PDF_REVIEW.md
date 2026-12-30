@@ -2,10 +2,14 @@
 
 Agency review of the pinned I-589 and I-485 CAA forms uses the actual PDF field
 rectangles, rather than a questionnaire next to a preview. Staff can edit text,
-blank fields and checkbox states directly on the document, navigate pages,
+blank fields and checkbox states directly on the document, scroll continuously through every page,
 zoom, undo/redo, save and generate the reviewed PDF. Long text fields also open
 in a larger editor on double-click. Generated continuation paragraphs receive
 editable AcroForm fields without changing the original questionnaire answers.
+Page dimensions are reserved from the start, with nearby page images loaded on demand
+and at most two concurrent page requests. The toolbar tracks the current page without
+requiring a page selection. Zoom preserves position, and saving restores the scroll
+position and zoom for that case in the same browser tab.
 
 ## Storage and safety
 
@@ -46,4 +50,4 @@ Run `test_managed_pdf_editor.PdfEditorTest`, `test_managed_preview.PreviewTest`,
 `test_managed_translation.TranslationTest` and
 `test_i485_translation.I485TranslationTest` with the project's test dependencies.
 Browser checks should cover both forms, blank fields, checkbox toggles, character
-boxes, continuation pages, save/download, page switching, and desktop/mobile layout.
+boxes, continuation pages, save/download, continuous scrolling, and desktop/mobile layout.

@@ -24,6 +24,10 @@ class PdfEditorTest(unittest.TestCase):
         response = self.web.get(f'/cases/{self.case_id}/review')
         self.assertEqual(response.status_code, 200)
         soup = BeautifulSoup(response.data, 'html.parser')
+        self.assertIsNotNone(soup.select_one('#pdf-pages'))
+        self.assertIsNotNone(soup.select_one('#pdf-page-position'))
+        self.assertIsNone(soup.select_one('#preview-page'))
+        self.assertIsNone(soup.select_one('#pdf-next'))
         return json.loads(soup.select_one('#pdf-editor-data').string), soup.select_one('[name=pdf_revision]')['value']
 
     def save(self, revision, changes, generate=False):
