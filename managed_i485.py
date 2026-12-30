@@ -20,6 +20,7 @@ from forms import US_STATES, normalize_us_phone
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
 from managed_i485_content import ASSETS, CODE, LABEL, button_choices, catalogue, pdf_field, schema
 import managed_translation
+from pdf_downloads import final_pdf_filename
 
 
 def matches(condition, values):
@@ -353,11 +354,11 @@ def review(case,generate=False):
                 path.write_bytes(data)
                 relative=path.relative_to(current_app.config['UPLOAD_FOLDER']).as_posix()
                 db.session.add(GeneratedForm(case_id=case.id,filename=relative))
-                db.session.add(CaseDocument(case_id=case.id,uploaded_by_role=current_user.role,original_filename=path.name,
+                db.session.add(CaseDocument(case_id=case.id,uploaded_by_role=current_user.role,original_filename=final_pdf_filename(case),
                     stored_filename=relative,document_type='Generated Form'))
                 case.status='Generated'
                 db.session.commit()
-                return send_file(BytesIO(data),mimetype='application/pdf',as_attachment=True,download_name='I-485-CAA-09-18-26.pdf')
+                return send_file(BytesIO(data),mimetype='application/pdf',as_attachment=True,download_name=final_pdf_filename(case))
             db.session.commit()
             if pdf_edit and request.accept_mimetypes.best == 'application/json':
                 from flask import jsonify

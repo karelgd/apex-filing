@@ -7,7 +7,7 @@
 {% if editor_stale %}<div class="alert alert-warning" role="alert">The client's answers changed after the last PDF review. Previous PDF corrections are not applied. Review and save this current version before downloading.</div>{% endif %}
 {% if translation_enabled %}<div class="alert alert-info d-flex gap-3 align-items-center flex-wrap" id="translation-status" role="status" data-url="{{ url_for('managed_form_translate',case_id=case.id) }}"><span>Checking English translations...</span><button class="btn btn-outline-primary btn-sm" type="button" hidden>Retry translation</button></div>{% endif %}
 <div class="managed-review pdf-review">
-<form method="post" id="pdf-review-form">
+<form method="post" id="pdf-review-form" data-download-name="{{ editor_download_name }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="pdf_editor" value="1">
   <input type="hidden" name="pdf_revision" value="{{ editor_token }}">
@@ -29,4 +29,4 @@
 </form></div>
 <script id="pdf-editor-data" type="application/json">{{ {'fields':editor_fields,'pages':editor_pages}|tojson }}</script>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='managed_pdf_editor.css') }}?v=2"><script src="{{ url_for('static',filename='managed_pdf_editor.js') }}?v=2"></script>{% if translation_enabled %}<script src="{{ url_for('static',filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static',filename='managed_pdf_editor.css') }}?v=2"><script src="{{ url_for('static',filename='managed_pdf_editor.js') }}?v=3"></script>{% if translation_enabled %}<script src="{{ url_for('static',filename='managed_translation.js') }}?v=1"></script>{% endif %}{% endblock %}

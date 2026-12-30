@@ -169,7 +169,7 @@
       }
       if (response.headers.get('content-type')?.includes('application/pdf')) {
         const object=URL.createObjectURL(await response.blob());
-        const link=document.createElement('a');link.href=object;link.download='Reviewed-form.pdf';link.click();
+        const link=document.createElement('a');link.href=object;link.download=form.dataset.downloadName;link.click();
         setTimeout(()=>URL.revokeObjectURL(object),60000);
       }
       dirty=false;

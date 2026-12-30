@@ -6853,6 +6853,7 @@ def register_routes(app, csrf):
     @app.route("/cases/<int:case_id>/generate", methods=["POST"])
     @role_required("apex", "agency")
     def generate_form(case_id):
+        from pdf_downloads import final_pdf_filename
         if not can_use_form_filler_for_current_user():
             abort(403)
         case = query_case_for_role(case_id)
@@ -6887,7 +6888,7 @@ def register_routes(app, csrf):
         doc = CaseDocument(
             case_id=case.id,
             uploaded_by_role=current_user.role,
-            original_filename=os.path.basename(filename),
+            original_filename=final_pdf_filename(case),
             stored_filename=filename,
             document_type="Generated Form",
         )
@@ -7256,7 +7257,10 @@ def register_routes(app, csrf):
     @login_required
     def uploaded_file(filename):
         authorize_upload_access(filename)
-        return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=True)
+        from pdf_downloads import final_pdf_filename
+        generated = GeneratedForm.query.filter_by(filename=filename).first()
+        name = final_pdf_filename(generated.case) if generated else None
+        return send_from_directory(app.config["UPLOAD_FOLDER"], filename, as_attachment=True, download_name=name)
 
 
 def agency_ip_allowed(agency, ip_address):

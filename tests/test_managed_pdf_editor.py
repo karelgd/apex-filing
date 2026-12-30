@@ -126,6 +126,7 @@ class PdfEditorTest(unittest.TestCase):
         response=self.save(revision,changes,generate=True)
         self.assertEqual(response.status_code,200)
         generated=PdfReader(BytesIO(response.data))
+        self.assertIn('i485_Legacy_Client.pdf',response.headers['Content-Disposition'])
         self.assertEqual(str(generated.get_fields()[yes['field']]['/V']),yes['state'])
         from managed_i485_content import ASSETS
         source=PdfReader(ASSETS/'i485-caa-20260918.pdf')

@@ -226,11 +226,12 @@ def wrap_multiline_appearances(writer):
 
 
 def context(case):
+    from pdf_downloads import final_pdf_filename
     from managed_preview import preview_pdf
     data = editable_pdf(preview_pdf(case), case.case_type)
     widgets, pages = fields(data)
     saved = state(case)
-    return dict(editor_fields=widgets, editor_pages=pages, editor_token=token(case),
+    return dict(editor_fields=widgets, editor_pages=pages, editor_token=token(case), editor_download_name=final_pdf_filename(case),
                 editor_stale=bool(saved.get('fields') and saved.get('source') != source_revision(case)))
 
 

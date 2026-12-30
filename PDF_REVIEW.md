@@ -10,6 +10,9 @@ Page dimensions are reserved from the start, with nearby page images loaded on d
 and at most two concurrent page requests. The toolbar tracks the current page without
 requiring a page selection. Zoom preserves position, and saving restores the scroll
 position and zoom for that case in the same browser tab.
+Final downloads use the form code and the client's complete profile name, for example
+`i589_Karel_Gonzalez_Duardo.pdf` or `i485_Jose_Manuel_Carrillo_Fernandez.pdf`.
+Edition/category suffixes and private storage UUIDs are not included in download names.
 
 ## Storage and safety
 

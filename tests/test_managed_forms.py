@@ -57,11 +57,19 @@ class ManagedFormsTest(unittest.TestCase):
         self.assertEqual(self.web.post('/cases/20/review',data={key:'ANABEL'}).status_code,302)
         generated = self.web.post('/cases/20/generate',data={key:'ANABEL'})
         self.assertEqual(generated.status_code,200)
+        self.assertIn('i589_Legacy_Client.pdf',generated.headers['Content-Disposition'])
         pdf = PdfReader(BytesIO(generated.data))
         self.assertEqual(len(pdf.pages),12)
         self.assertEqual(pdf.get_fields()[spec['fields'][0]]['/V'],'ANABEL')
         self.assertNotIn('/XFA',pdf.trailer['/Root']['/AcroForm'])
         self.assertEqual(len(list(Path(self.folder.name).rglob('*.pdf'))),1)
+        with self.app.app_context():
+            from models import GeneratedForm
+            stored=GeneratedForm.query.filter_by(case_id=20).one().filename
+        archived=self.web.get('/uploads/'+stored)
+        self.assertEqual(archived.status_code,200)
+        self.assertIn('i589_Legacy_Client.pdf',archived.headers['Content-Disposition'])
+        archived.close()
         preview = self.web.get('/cases/20/review/filled.pdf')
         self.assertEqual(preview.status_code,200)
         self.assertIn('no-store',preview.headers['Cache-Control'])
