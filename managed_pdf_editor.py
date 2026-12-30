@@ -67,7 +67,8 @@ def protected(name, kind):
 @lru_cache(maxsize=4)
 def editable_pdf(data, form_code):
     """Give generated continuation paragraphs real, editable PDF text fields."""
-    start = 24 if form_code.startswith('I-485') else 12
+    from managed_forms import MANAGED_ASSETS
+    start = MANAGED_ASSETS[form_code][1]
     with fitz.open(stream=data, filetype='pdf') as document:
         if len(document) <= start:
             return data

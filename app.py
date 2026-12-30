@@ -6791,7 +6791,8 @@ def register_routes(app, csrf):
         if not managed_forms.is_managed(case.case_type):
             abort(404)
         from managed_preview import preview_pdf
-        name = "I-589-preview.pdf" if case.case_type == managed_forms.CODE else "I-485-CAA-preview.pdf"
+        from pdf_downloads import final_pdf_filename
+        name = final_pdf_filename(case).replace('.pdf','-preview.pdf')
         response = send_file(BytesIO(preview_pdf(case)), mimetype="application/pdf", download_name=name)
         response.headers["Cache-Control"] = "no-store"
         return response

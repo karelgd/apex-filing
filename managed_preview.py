@@ -14,11 +14,11 @@ MAX_ENTRIES = 8
 
 
 def preview_pdf(case, review_edits=True):
-    from managed_forms import ASSETS, render_pdf
+    from managed_forms import ASSETS, MANAGED_ASSETS, render_pdf
     from managed_translation import revision
 
-    from managed_i485_content import CODE as I485_CODE
-    filenames = ('i485-caa-20260918.pdf', 'i485-caa-20260918.json') if case.case_type == I485_CODE else ('i589-20260728.pdf', 'i589-20260728.json')
+    stem, _ = MANAGED_ASSETS[case.case_type]
+    filenames = (stem+'.pdf', stem+'.json')
     from managed_pdf_editor import KEY
     from models import CaseQuestion
     editor_ids = set() if review_edits else {q.id for q in CaseQuestion.query.filter_by(case_type=case.case_type,field_key=KEY)}

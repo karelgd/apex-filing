@@ -23,6 +23,11 @@ from pdf_downloads import final_pdf_filename
 
 CODE = "I-589-20260728"
 ASSETS = Path(__file__).resolve().parent / "assets" / "managed_forms"
+MANAGED_ASSETS = {
+    CODE: ('i589-20260728', 12),
+    'I-485-CAA-20260918': ('i485-caa-20260918', 24),
+    'I-765-C9-20250821': ('i765-c9-20250821', 7),
+}
 
 
 @lru_cache(maxsize=1)
@@ -31,8 +36,7 @@ def catalogue():
 
 
 def is_managed(code):
-    from managed_i485_content import CODE as I485_CODE
-    return code in (CODE, I485_CODE)
+    return code in MANAGED_ASSETS
 
 
 def install():
@@ -369,6 +373,9 @@ def save_answers(case, questions):
 
 
 def client_questionnaire(case):
+    if case.case_type == 'I-765-C9-20250821':
+        from managed_i765 import client_questionnaire as i765_questionnaire
+        return i765_questionnaire(case)
     if case.case_type != CODE:
         from managed_i485 import client_questionnaire as i485_questionnaire
         return i485_questionnaire(case)
@@ -444,6 +451,9 @@ def client_page(case, questions, current, index, first_missing, phone_error=Fals
 
 
 def review(case, generate=False):
+    if case.case_type == 'I-765-C9-20250821':
+        from managed_i765 import review as i765_review
+        return i765_review(case, generate=generate)
     if case.case_type != CODE:
         from managed_i485 import review as i485_review
         return i485_review(case, generate=generate)
@@ -533,6 +543,9 @@ def pdf_questions(case):
 
 
 def render_pdf(case, review_edits=True):
+    if case.case_type == 'I-765-C9-20250821':
+        from managed_i765 import render_pdf as i765_pdf
+        return i765_pdf(case, review_edits=review_edits)
     if case.case_type != CODE:
         from managed_i485 import render_pdf as i485_pdf
         return i485_pdf(case, review_edits=review_edits)

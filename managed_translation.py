@@ -87,7 +87,8 @@ def settings():
 
 def enabled(case):
     config = settings()
-    return bool(config.get("enabled") and config.get("agency_id") == getattr(case, "agency_id", None))
+    return bool(getattr(case,'case_type',None) in ('I-589-20260728','I-485-CAA-20260918') and
+                config.get("enabled") and config.get("agency_id") == getattr(case, "agency_id", None))
 
 
 def eligible(question):

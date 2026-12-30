@@ -114,7 +114,7 @@ def install(retire_others=False):
         row.required = False
         row.client_visible = not (spec.get('staff') or spec.get('hidden'))
     if retire_others:
-        FormTemplate.query.filter(FormTemplate.code.notin_([CODE,'I-589-20260728'])).update({'is_active':False},synchronize_session=False)
+        FormTemplate.query.filter(FormTemplate.code.notin_([CODE,'I-589-20260728','I-765-C9-20250821'])).update({'is_active':False},synchronize_session=False)
         existing = FormTemplate.query.filter_by(code='I-589-20260728').first()
         if existing:
             existing.is_active = True

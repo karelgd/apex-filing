@@ -27,6 +27,6 @@ if __name__=='__main__':
         before=(Case.query.count(),CaseAnswer.query.count())
         install(retire_others=True)
         assert before==(Case.query.count(),CaseAnswer.query.count())
-    print('Installed I-485 CAA edition 09/18/26. Only I-589 and I-485 CAA remain active.')
+    print('Installed I-485 CAA edition 09/18/26. Active managed questionnaires retained.')
     print('Private backup saved. Existing cases, answers, templates and generated files retained.')
     print('No client data imported, no emails sent and no external API calls made.')
