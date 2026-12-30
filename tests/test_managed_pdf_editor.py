@@ -178,5 +178,21 @@ class PdfEditorTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(CaseAnswer.query.filter_by(case_id=20,question_id=qid).one().answer_text,'Recibi amenazas.')
 
+    def test_i589_revised_multiline_pdf_appearance_wraps_and_keeps_full_value(self):
+        self.setup_form()
+        data,revision=self.review()
+        spec=next(f for f in data['fields'] if f['multiline'] and f['page']>=5 and f['rect'][3]-f['rect'][1]>70)
+        value=('I applied for asylum in 2021 and later continued my application in immigration court. '*6)+'ENDOFANSWER'
+        self.assertEqual(self.save(revision,{spec['name']:value}).status_code,302)
+        _,revision=self.review()
+        response=self.save(revision,{},generate=True)
+        self.assertEqual(response.status_code,200)
+        pdf=PdfReader(BytesIO(response.data))
+        self.assertEqual(pdf.get_fields()[spec['name']]['/V'],value)
+        widget=next(a.get_object() for a in pdf.pages[spec['page']-1].get('/Annots',[]) if a.get_object().get('/T') in (spec['name'],spec['name'].split('.')[-1]))
+        appearance=widget['/AP']['/N'].get_data()
+        self.assertGreater(appearance.count(b'Tj'),2)
+        self.assertIn(b'ENDOFANSWER',appearance)
+
 
 if __name__=='__main__': unittest.main()

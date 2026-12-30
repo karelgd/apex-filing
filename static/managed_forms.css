@@ -57,3 +57,11 @@
 .managed-current-question .managed-school-history .managed-answer label, .managed-current-question .managed-work-history .managed-answer label, .managed-current-question .managed-siblings .managed-answer label { font-size: 14px; margin-bottom: 8px; }
 @media (max-width: 500px) { .managed-address-grid { grid-template-columns: 1fr; gap: 16px; } .managed-address legend { font-size: 20px; } }
 @media (max-width: 700px) { .managed-client-layout { grid-template-columns: 1fr; gap: 20px; } .managed-client-sidebar { position: static; height: 260px; min-height: 0; } .managed-progress-head { padding: 12px 16px; } .managed-current-question { padding: 8px 0; } .managed-current-question .managed-answer label { font-size: 20px; } }
+.managed-children h2 { font-size: 23px; line-height: 1.45; font-weight: 600; margin-bottom: 24px; }
+.managed-child-block { min-width: 0; }
+.managed-child-block legend { font-size: 18px; font-weight: 600; padding: 0 0 8px; margin-bottom: 16px; border-bottom: 1px solid #d2dde5; }
+.managed-children .managed-address-grid { gap: 16px 24px; }
+.managed-children [data-child-condition] { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 6px; }
+.managed-children [data-child-condition][hidden] { display: none; }
+.managed-children .managed-answer { display: contents; }
+.managed-current-question .managed-children .managed-answer label { display: block; font-size: 14px; line-height: 1.4; margin: 0; }

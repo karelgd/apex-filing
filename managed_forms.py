@@ -226,8 +226,50 @@ def client_steps(questions, workflow=None):
                        prompt_es="Por favor, complete sus lugares de trabajo de los últimos cinco años, comenzando por el actual o más reciente.",
                        value="complete" if all(q["value"].strip() for q in jobs) else "")
         result = [history if q is jobs[0] else q for q in result if q not in jobs or q is jobs[0]]
-    sibling_count = Branches(questions, workflow).count("siblings")
+    branches = Branches(questions, workflow)
     candidates = {q["key"]: q for q in questions + workflow_specs(questions, workflow)}
+    children, child_blocks = [], []
+    child_labels = [
+        ('A-Number (if any)', 'Número A (si tiene)'), ('Passport or ID number (if any)', 'Número de pasaporte o identificación (si tiene)'),
+        ('Marital status', 'Estado civil'), ('U.S. Social Security number (if any)', 'Número de Seguro Social de EE. UU. (si tiene)'),
+        ('Last names', 'Apellidos'), ('First name', 'Nombre'), ('Middle name (optional)', 'Segundo nombre (opcional)'),
+        ('Date of birth (MM/DD/YYYY)', 'Fecha de nacimiento (MM/DD/AAAA)'), ('City and country of birth', 'Ciudad y país de nacimiento'),
+        ('Nationality / citizenship', 'Nacionalidad / ciudadanía'), ('Race, ethnic or tribal group', 'Raza, grupo étnico o tribal'),
+        ('Sex', 'Sexo'), ('Is this child in the United States?', '¿Este hijo está en Estados Unidos?'),
+        ('Current location (city and country)', 'Ubicación actual (ciudad y país)'),
+        ('Place of last U.S. entry', 'Lugar de la última entrada a Estados Unidos'),
+        ('Date of last U.S. entry (MM/DD/YYYY)', 'Fecha de la última entrada a Estados Unidos (MM/DD/AAAA)'),
+        ('I-94 number (if any)', 'Número I-94 (si tiene)'), ('Status at last admission', 'Estatus en la última admisión'),
+        ('Current immigration status', 'Estatus migratorio actual'), ('Authorized stay expiration (if any)', 'Vencimiento de la estadía autorizada (si aplica)'),
+        ('Is this child in immigration court proceedings?', '¿Este hijo está en un proceso ante la corte de inmigración?'),
+        ('Include this child in this application?', '¿Desea incluir a este hijo en esta solicitud?')]
+    for row in range(1, branches.count('children') + 1):
+        start = 88 + (row-1)*24 if row <= 4 else 337 + (row-5)*22
+        keys = [f'i589_{n:03}' for n in range(start, start+(24 if row <= 4 else 22))] if row <= 6 else [f'flow_extra_child_{row}_{column}' for column in range(24)]
+        control = candidates[keys[12]]
+        components = []
+        for column, key in enumerate(keys):
+            if key not in candidates:
+                continue
+            spec = candidates[key]
+            condition = 'no' if column == 13 else 'yes' if column >= 14 else ''
+            label_index = column if 5 <= row <= 6 or column < 18 else {18:20,19:20,20:18,21:19,22:21,23:21}[column]
+            en, es = child_labels[label_index]
+            components.append(dict(spec, child_condition=condition, child_control=control['id'],
+                visible=branches.active(spec), prompt_en=en, prompt_es=es,
+                optional=column in {0,1,3,6} or 'if any' in spec['prompt'].lower()))
+        children.extend(components)
+        child_blocks.append(dict(number=row, components=components,
+            complete=all(q['value'].strip() for q in components if q['visible'] and not q['optional'])))
+    if children:
+        group = dict(children[0], kind='children', blocks=child_blocks, components=children,
+            prompt_en="Please enter information for each of your children.",
+            prompt_es="Por favor, complete la información de cada uno de sus hijos.",
+            value='complete' if all(block['complete'] for block in child_blocks) else '')
+        child_keys = {q['key'] for q in children}
+        result = [group if q['key'] == group['key'] else q for q in result
+                  if q['key'] not in child_keys or q['key'] == group['key']]
+    sibling_count = branches.count("siblings")
     siblings = []
     for row in range(1, sibling_count + 1):
         keys = [f"i589_{n:03}" for n in SIBLING_FIELDS[row - 1]] if row <= 4 else [f"flow_extra_sibling_{row}_{column}" for column in range(4)]
@@ -548,6 +590,8 @@ def render_pdf(case, review_edits=True):
                           Paragraph(escape(value).replace("\n", "<br/>"), styles["Normal"])])
         SimpleDocTemplate(buffer).build(story)
         writer.append(PdfReader(buffer))
+    from managed_pdf_editor import wrap_multiline_appearances
+    wrap_multiline_appearances(writer)
     output = BytesIO()
     writer.write(output)
     from managed_pdf_editor import apply

@@ -36,6 +36,8 @@
         <p class="text-secondary"><span {{ bilingual('Question', 'Pregunta') }}>Question</span> {{ current_index }} <span {{ bilingual('of', 'de') }}>of</span> {{ all_questions|length }}</p>
         {% if current_question.kind == 'conditional' %}
           {% include '_managed_conditional.html' %}
+        {% elif current_question.kind == 'children' %}
+          {% include '_managed_children.html' %}
         {% elif current_question.kind == 'siblings' %}
           {% include '_managed_siblings.html' %}
         {% elif current_question.kind == 'work_history' %}
@@ -64,7 +66,7 @@
   </section>
 </div>
 {% endblock %}
-{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=conditional-followups"><script>
+{% block scripts %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='managed_forms.css') }}?v=children-groups"><script>
   document.querySelectorAll('.managed-conditional').forEach((group) => {
     const update = () => group.querySelectorAll('[data-conditional-field]').forEach((field) => {
       const controls = field.dataset.controls.split(',').filter(Boolean);
@@ -82,6 +84,16 @@
     };
     deceased.addEventListener('change', updateLocation);
     updateLocation();
+  });
+  document.querySelectorAll('.managed-child-block').forEach((block) => {
+    const update = () => block.querySelectorAll('[data-child-condition]').forEach((field) => {
+      const condition = field.dataset.childCondition;
+      if (!condition) return;
+      const value = block.querySelector('#answer-' + field.dataset.childControl).value;
+      field.hidden = !value.startsWith(condition === 'yes' ? 'Yes' : 'No');
+    });
+    block.addEventListener('change', update);
+    update();
   });
   const activeQuestion = document.querySelector('.managed-question-nav [aria-current="step"]');
   if (activeQuestion) activeQuestion.scrollIntoView({block: 'nearest'});

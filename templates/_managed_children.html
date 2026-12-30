@@ -1,0 +1,13 @@
+<div class="managed-children">
+  <h2 {{ bilingual(current_question.prompt_en, current_question.prompt_es) }}>{{ current_question.prompt_en }}</h2>
+  {% for block in current_question.blocks %}
+  <fieldset class="managed-history-block managed-child-block">
+    <legend><span {{ bilingual('Child', 'Hijo/a') }}>Child</span> {{ block.number }}</legend>
+    <div class="managed-address-grid">
+      {% for question in block.components %}
+      <div data-child-condition="{{ question.child_condition }}" data-child-control="{{ question.child_control }}" {% if not question.visible %}hidden{% endif %}>{% include '_managed_answer.html' %}</div>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+</div>

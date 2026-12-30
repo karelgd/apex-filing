@@ -27,6 +27,8 @@ position and zoom for that case in the same browser tab.
   does not create an electronic signature or submit a form to USCIS.
 - Text that cannot fit a fixed PDF field is rejected rather than silently clipped.
   English narratives can be revised in English drafts to regenerate continuations.
+  Multiline answers receive explicit word-wrapped printable appearance streams,
+  including saved agency corrections, while retaining their complete canonical values.
 - Downloading I-485 still requires explicit review confirmation and a filing category.
   Positive PDF disclosures require matching Part 14 page/part/item references and an
   explanation. The legacy non-editor POST contract retains its existing validation.

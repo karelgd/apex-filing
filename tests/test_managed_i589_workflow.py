@@ -63,7 +63,10 @@ class WorkflowTest(unittest.TestCase):
     def test_three_children_have_exact_rows_and_location_branches(self):
         self.set_answers({86: 'I have children', 87: '3', 93: 'CHILDONE', 117: 'CHILDTWO', 141: 'CHILDTHREE',
                           100: 'No (Specify location)', 124: 'Yes (Complete Blocks 14 to 21)', 148: 'No (Specify location)'})
-        keys = {q['key'] for q in self.steps()}
+        steps = self.steps()
+        group = next(q for q in steps if q['kind'] == 'children')
+        self.assertEqual(len(group['blocks']),3)
+        keys = {q['key'] for step in steps for q in step.get('components',[step]) if q.get('visible',True)}
         self.assertTrue({'i589_093', 'i589_117', 'i589_141', 'i589_101', 'i589_126'} <= keys)
         self.assertFalse({'i589_165', 'i589_342', 'i589_364', 'i589_102', 'i589_125'} & keys)
         with self.app.app_context():
@@ -82,13 +85,16 @@ class WorkflowTest(unittest.TestCase):
 
     def test_child_seven_is_saved_reviewable_and_in_pdf_continuation(self):
         self.set_answers({2: '123456789', 86: 'I have children', 87: '7', 165: 'FOURTHCHILD', 342: 'FIFTHCHILD', 364: 'SIXTHCHILD'})
-        target = next(q for q in self.steps() if q['key'] == 'flow_extra_child_7_5')
+        group = next(q for q in self.steps() if q['kind'] == 'children')
+        self.assertEqual(len(group['blocks']),7)
+        target = next(q for q in group['components'] if q['key'] == 'flow_extra_child_7_5')
         response = self.client.post('/client/cases/20/questionnaire?q='+target['key'], data={f'question_{target["id"]}': 'SEVENTHCHILD', 'action': 'exit'})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(next(q['value'] for q in self.steps() if q['key'] == target['key']), 'SEVENTHCHILD')
+        self.assertEqual(next(q['value'] for q in next(q for q in self.steps() if q['kind']=='children')['components'] if q['key']==target['key']), 'SEVENTHCHILD')
         review = self.agency.get('/cases/20/review')
         self.assertIn(b'SEVENTHCHILD', review.data)
-        self.assertGreater(len(BeautifulSoup(review.data, 'html.parser').select('#preview-page option')), 12)
+        import json
+        self.assertGreater(len(json.loads(BeautifulSoup(review.data,'html.parser').select_one('#pdf-editor-data').string)['pages']),12)
         with self.app.app_context():
             case = db.session.get(Case, 20)
             pdf = PdfReader(BytesIO(render_pdf(case)))

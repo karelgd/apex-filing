@@ -5,6 +5,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import re
+from xml.sax.saxutils import escape
 
 import fitz
 from flask import abort, request
@@ -157,6 +158,7 @@ def apply(case, data):
             rect = obj.get('/Rect', [0, 0, 0, 0])
             if int(obj.get('/Ff', 0)) & (1 << 24) or (int(obj.get('/MaxLen', 0)) == 1 and float(rect[2])-float(rect[0]) <= 24):
                 appearance(writer, obj, str(values[name]), boxed=True)
+    wrap_multiline_appearances(writer)
     output = BytesIO()
     writer.write(output)
     return output.getvalue()
@@ -166,18 +168,61 @@ def fitting_size(spec, value):
     """Never silently clip an agency correction in a fixed PDF rectangle."""
     if not value or spec['kind'] != 'text' or spec['comb']:
         return spec['font']
-    from reportlab.lib.utils import simpleSplit
     x0, y0, x1, y1 = spec['rect']
-    width, height = max(1, x1-x0-4), max(1, y1-y0-2)
+    width, height = max(1, x1-x0-6), max(1, y1-y0-4)
     for size in (min(9, spec['font']), 8, 7, 6):
         if spec['multiline']:
-            count = sum(max(1, len(simpleSplit(line, 'Helvetica', size, width))) for line in value.split('\n'))
-            fits = count * size * 1.15 <= height
+            _, needed = wrapped_paragraph(value, width, size)
+            fits = needed <= height
         else:
             fits = '\n' not in value and fitz.get_text_length(value, fontsize=size) <= width
         if fits:
             return size
     abort(400, description=f"The answer on PDF page {spec['page']} is too long for its field ({spec['label']}). Shorten it or update the English draft to regenerate its continuation. Your unsaved edits are still available.")
+
+
+def wrapped_paragraph(value, width, size):
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph
+    style = ParagraphStyle('PDF answer', fontName='Helvetica', fontSize=size,
+                           leading=size*1.15, splitLongWords=True)
+    paragraph = Paragraph(escape(value.replace('\r\n', '\n').replace('\r', '\n')).replace('\n', '<br/>'), style)
+    _, height = paragraph.wrap(width, 100000)
+    return paragraph, height
+
+
+def wrap_multiline_appearances(writer):
+    """PDF /V stays unchanged; /AP contains explicitly wrapped, printable text."""
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
+    from reportlab.pdfgen.canvas import Canvas
+    for number, page in enumerate(writer.pages, 1):
+        for pointer in page.get('/Annots', []):
+            obj = pointer.get_object()
+            parent = obj.get('/Parent')
+            parent = parent.get_object() if parent else {}
+            flags = int(obj.get('/Ff', parent.get('/Ff', 0)))
+            if obj.get('/FT', parent.get('/FT')) != '/Tx' or not flags & (1 << 12):
+                continue
+            value = str(obj.get('/V', parent.get('/V', '')) or '')
+            if not value or 'barcode' in str(obj.get('/T', '')).lower():
+                continue
+            x0, y0, x1, y1 = map(float, obj['/Rect'])
+            width, height = x1-x0, y1-y0
+            spec = dict(kind='text', comb=False, multiline=True, font=9,
+                        rect=[x0,y0,x1,y1], page=number, label=str(obj.get('/TU', obj.get('/T', ''))))
+            size = fitting_size(spec, value)
+            paragraph, needed = wrapped_paragraph(value, width-6, size)
+            buffer = BytesIO()
+            canvas = Canvas(buffer, pagesize=(width, height))
+            paragraph.drawOn(canvas, 3, height-2-needed)
+            canvas.save()
+            appearance_page = PdfReader(BytesIO(buffer.getvalue())).pages[0]
+            stream = DecodedStreamObject()
+            stream.set_data(appearance_page.get_contents().get_data())
+            stream.update({NameObject('/Type'):NameObject('/XObject'), NameObject('/Subtype'):NameObject('/Form'),
+                NameObject('/BBox'):ArrayObject([FloatObject(v) for v in (0,0,width,height)]),
+                NameObject('/Resources'):appearance_page['/Resources'].clone(writer)})
+            obj[NameObject('/AP')] = DictionaryObject({NameObject('/N'):writer._add_object(stream)})
 
 
 def context(case):
