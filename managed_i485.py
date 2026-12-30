@@ -19,6 +19,7 @@ from reportlab.lib.utils import simpleSplit
 from forms import US_STATES, normalize_us_phone
 from models import CaseAnswer, CaseDocument, CaseQuestion, FormTemplate, GeneratedForm, db
 from managed_i485_content import ASSETS, CODE, LABEL, button_choices, catalogue, pdf_field, schema
+import managed_translation
 
 
 def matches(condition, values):
@@ -47,7 +48,7 @@ def staff_specs():
     for index, field in enumerate(fields):
         if field['name'] in used or field['name'] in consumed or 'AlienNumber' in field['leaf'] or 'BarCode' in field['leaf']:
             continue
-        if field['page'] < 14 and not (field['page'] == 8 and field['leaf'].startswith('Pt3Line1_CB')):
+        if field['page'] < 14 and not (field['page'] == 8 and field['leaf'].startswith('Pt3Line1_CB')) and not (field['page']==7 and field['leaf'].startswith(('Pt2Line4_CB','Pt2Line5_CB'))):
             continue
         if field['page'] == 24 or 'Signature' in field['leaf'] or 'signature' in field['leaf']:
             continue
@@ -60,11 +61,13 @@ def staff_specs():
                 no_field = next(f for f in related if '/N' in f['states'])
                 prompt = re.sub(r'\s*Select No\.?\s*$', '', no_field['tooltip'])
                 choices = button_choices(field['page'],stem)
-                default = 'No' if field['page'] >= 14 else ''
+                default = 'No' if field['page'] >= 14 or field['page']==7 else ''
             else:
                 choices = [dict(value=f['leaf'],en=f['tooltip'].rsplit('Select ',1)[-1] or f['leaf'],
                     es=f['tooltip'].rsplit('Select ',1)[-1] or f['leaf'],field=f['name'],state=next(s for s in f['states'] if s != '/Off')) for f in related]
                 default = ''
+                if field['page']==8 and stem=='Pt3Line1_CB':
+                    default=next(f['leaf'] for f in related if '/4' in f['states'])
             consumed.update(f['name'] for f in related)
             result.append(dict(key=f'staff_{index}',en=prompt,es=prompt,page=field['page'],kind='select',choices=choices,
                                fields=[],default=default,staff=True))
@@ -152,12 +155,14 @@ def questions(case, staff=False):
         if spec['key'] not in records:
             abort(503,description='This I-485 edition has not been installed.')
         value = values.get(spec['key'],spec.get('default',''))
+        if not value and spec.get('staff') and spec['page']<14:
+            value=spec.get('default','')
         if spec.get('detail_for') and values.get(spec['detail_for'])!='Yes':
             continue
         # A positive crime disclosure cannot be reduced to default negatives.
         if spec.get('staff') and values.get('crime')=='Yes' and spec['page'] in (15,16) and spec['key'] not in values:
             value = ''
-        result.append(dict(spec,id=records[spec['key']],value=value,prompt_en=spec['en'],prompt_es=spec['es'],
+        result.append(dict(spec,id=records[spec['key']],value=value,prompt_en=spec['en'],prompt_es=spec['es'],form_code=CODE,
                            section_en='Agency review' if spec.get('staff') else next(g['en'] for g in schema()['groups'] if g['key']==spec['group']),
                            section_es='Revisión de la oficina' if spec.get('staff') else next(g['es'] for g in schema()['groups'] if g['key']==spec['group'])))
     return result
@@ -261,6 +266,9 @@ def save(case,specs):
 
 
 def client_questionnaire(case):
+    gate=managed_translation.consent_gate(case)
+    if gate is not None:
+        return gate
     groups=client_groups(case)
     keys=[g['key'] for g in groups]
     first=next((g['key'] for g in groups if not g['complete']),'complete')
@@ -305,7 +313,7 @@ def client_questionnaire(case):
                     q['value']=request.form.get(f"question_{q['id']}",q['value'])
     percent=round(100*sum(g['complete'] for g in groups)/max(1,len(groups)))
     return render_template('managed_i485_questionnaire.html',case=case,groups=groups,current=current,
-        label=LABEL,percent=percent,first_missing=first,error=error,missing=missing,
+        label=LABEL,percent=percent,first_missing=first,error=error,missing=missing,translation_enabled=managed_translation.enabled(case),
         missing_ids={q['id'] for q in missing},states=US_STATES,values=answers(case)), 400 if error else 200
 
 
@@ -314,7 +322,9 @@ def review(case,generate=False):
     error=None
     if request.method=='POST':
         try:
-            save(case,specs)
+            if managed_translation.enabled(case):
+                managed_translation.save_english(case,specs)
+            save(case,[q for q in specs if not (managed_translation.enabled(case) and managed_translation.eligible(q))])
             if generate:
                 if request.form.get('review_confirmed')!='yes':
                     raise AnswerError('Confirm review of the CAA category, proposed No answers and all positive disclosures before downloading.')
@@ -327,6 +337,9 @@ def review(case,generate=False):
                         raise AnswerError('Save and explain each additional positive eligibility answer before downloading.')
                 if not values.get('caa_basis'):
                     raise AnswerError('Select the CAA filing basis before generating.')
+                if managed_translation.enabled(case) and managed_translation.missing(case,questions(case)):
+                    db.session.commit()
+                    raise AnswerError('English drafts are missing. Wait for translation or enter the English drafts manually, then review before downloading.')
                 data=render_pdf(case)
                 folder=Path(current_app.config['UPLOAD_FOLDER'])/'cases'/str(case.id)/'generated'
                 folder.mkdir(parents=True,exist_ok=True)
@@ -345,8 +358,8 @@ def review(case,generate=False):
             db.session.rollback()
             error=str(exc)
     specs=questions(case,staff=True)
-    return render_template('managed_review.html',case=case,questions=[dict(q,choices=[dict(c,label=c['value'],label_en=c['en'],label_es=c['es']) for c in q['choices']]) for q in specs],
-        form_name='I-485 CAA',edition='09/18/26',translation_enabled=False,answer_error=None,i485_error=error,
+    return render_template('managed_review.html',case=case,questions=managed_translation.decorate(case,[dict(q,choices=[dict(c,label=c['value'],label_en=c['en'],label_es=c['es']) for c in q['choices']]) for q in specs]),
+        form_name='I-485 CAA',edition='09/18/26',translation_enabled=managed_translation.enabled(case),answer_error=None,i485_error=error,
         caa_review=True,page_count=len(PdfReader(BytesIO(render_pdf(case))).pages)),400 if error else 200
 
 
@@ -375,7 +388,7 @@ def appearance(writer,obj,lines,boxed=False):
 
 def pdf_values(case):
     saved=answers(case)
-    specs=questions(case,staff=True)
+    specs=managed_translation.pdf_values(case,questions(case,staff=True))
     values,notes={},[]
     for spec in specs:
         value=spec['value']
@@ -387,7 +400,7 @@ def pdf_values(case):
         if spec.get('checkbox_field'):
             values[spec['checkbox_field']]=spec['checkbox_state'] if value=='Yes' else '/Off'
         if spec.get('supplement') and value:
-            notes.append((spec['supplement'],spec.get('note_title',spec['en'])+'\n'+value))
+            notes.append((spec['supplement'],value))
     def put(page,leaf,value):
         values[pdf_field(page,leaf)['name']]=value
     alien=saved.get('alien','')
@@ -428,8 +441,22 @@ def pdf_values(case):
         for row in range(start,min(count,15)+1):
             fields=[q for q in specs if q.get('group')==group and q['key'].startswith(prefix+str(row)+'_') and q['value']]
             if fields and not (group=='organizations' and saved.get('organizations')!='Yes'):
-                notes.append((ref,f'{group.title()} {row}\n'+'\n'.join(q['en']+': '+q['value'] for q in fields)))
+                notes.append((ref,f'{group.title()} {row}\n'+'\n'.join(continuation_label(q)+': '+q['value'] for q in fields)))
     return values,notes
+
+
+def continuation_label(question):
+    key=question['key']
+    suffix=key.split('_',1)[-1]
+    labels={'employer':'Company Name','occupation':'Occupation','support':'Financial Support',
+            'street':'Street Address','unit':'Apartment / Suite / Floor','unit_type':'Unit Type',
+            'city':'City / Town','state':'State / Province','zip':'Postal Code','country':'Country',
+            'from':'From','to':'To','last':'Last Name(s)','first':'First Name','middle':'Middle Name',
+            'alien':'A-Number','dob':'Date of Birth','relationship':'Relationship','apply':'Applying for I-485',
+            'name':'Organization Name','purpose':'Purpose and Activities','role':'Participation / Role'}
+    if key.startswith('child') and suffix=='country':
+        return 'Country of Birth'
+    return labels[suffix]
 
 
 def render_pdf(case):

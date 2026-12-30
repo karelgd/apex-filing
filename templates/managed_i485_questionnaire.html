@@ -6,6 +6,7 @@
   <aside class="managed-client-sidebar" aria-label="Questionnaire progress">
     <div class="managed-progress-head">
       <div class="d-flex justify-content-between mb-2"><strong {{ bi('Your progress','Su progreso') }}>Your progress</strong><strong>{{ percent }}%</strong></div>
+      {% if translation_enabled %}<a class="managed-resume-link" href="{{ url_for('questionnaire',case_id=case.id,translation_consent=1) }}" {{ bi('Translation preferences','Preferencias de traducción') }}>Translation preferences</a>{% endif %}
       <progress class="managed-client-progress" value="{{ percent }}" max="100" aria-label="{{ percent }}%">{{ percent }}%</progress>
       {% if first_missing != 'complete' %}<a class="managed-resume-link" href="{{ url_for('questionnaire',case_id=case.id,q=first_missing) }}" {{ bi('Continue unanswered sections','Continuar secciones sin responder') }}>Continue unanswered sections</a>{% endif %}
     </div>

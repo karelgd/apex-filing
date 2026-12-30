@@ -1,7 +1,13 @@
 # Optional Narrative Translation
 
-Applies only to nonempty, applicable textarea answers on PDF pages 5–9 of the
-managed I-589. Client answers are never overwritten. English is stored against
+For managed I-589, applies only to nonempty, applicable textarea answers on PDF
+pages 5-9. Managed I-485 CAA uses an explicit allowlist for active narratives,
+job occupations, and descriptions of organization activities/participation.
+It excludes separate names, company names, addresses, places, dates, identifiers
+and all other fields. I-485 client consent uses its own notice version,
+`i485-translation-1`; an I-589 consent cannot authorize the new scope.
+
+Client answers are never overwritten. English is stored against
 the exact source hash; changed source answers require a fresh translation.
 Originals, source versions, manual edit events and consent choices are kept in
 the agency's case records. Staff edits are attributed by role and user ID.
@@ -32,7 +38,7 @@ while retaining enabled/agency_id. Never log or print that configuration.
 
 ## Processing and Review
 
-An authenticated agency-only POST endpoint translates missing narratives after
+An authenticated agency-only POST endpoint translates missing eligible answers after
 checking current client permission, agency access and budget. Staff review pages
 load first, then request translation asynchronously; they do not wait for an API
 call while rendering the form. Drafts are not automatically loaded over unsaved
@@ -49,7 +55,7 @@ facts. Refusals, incomplete/invalid responses and oversized input fail safely.
 Staff see English draft text with the original available underneath. English
 edits go into separate translation records. Saving/generating rejects a stale
 source hash. Generation requires English for every applicable nonempty narrative
-when the feature is enabled; previews may still show an untranslated original
+or occupation when the feature is enabled; previews may still show an untranslated original
 while clearly marked review inputs indicate missing translations. Translations
 are drafts, not certifications. Human review is required before submission.
 

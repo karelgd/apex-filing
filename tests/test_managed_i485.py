@@ -16,6 +16,7 @@ class I485CaaTest(unittest.TestCase):
         base.setUp()
         self.addCleanup(base.doCleanups)
         self.app,self.web=base.app,base.web
+        self.app.config['MANAGED_TRANSLATION']={}
         with self.app.app_context():
             managed.install()
             db.session.add(Case(id=21,agency_id=1,client_id=1,case_type=CODE))
@@ -95,19 +96,45 @@ class I485CaaTest(unittest.TestCase):
             values,_=managed.pdf_values(case)
             self.assertEqual(values[pdf_field(4,'Pt1Line18_last5yrs_YN[0]')['name']],'/Y')
 
-    def test_foreign_address_gate_is_hidden_and_defaults_to_no(self):
+    def test_most_recent_foreign_address_is_asked_without_one_year_gate(self):
         self.put({'has_foreign_address':'Yes','foreign_street':'RETAINED OLD ADDRESS'})
         response=self.client.get('/client/cases/21/questionnaire?q=history_count')
         self.assertNotIn(f'question_{self.q("has_foreign_address")}'.encode(),response.data)
         with self.app.app_context():
             case=db.session.get(Case,21)
             self.assertEqual(managed.answers(case)['has_foreign_address'],'No')
-            self.assertNotIn('last_foreign',[g['key'] for g in managed.client_groups(case)])
+            self.assertIn('last_foreign',[g['key'] for g in managed.client_groups(case)])
             values,_=managed.pdf_values(case)
-            self.assertNotIn(pdf_field(4,'Pt1Line18_RecentStreetName[0]')['name'],values)
+            self.assertEqual(values[pdf_field(4,'Pt1Line18_RecentStreetName[0]')['name']],'RETAINED OLD ADDRESS')
             record=CaseQuestion.query.filter_by(case_type=CODE,field_key='has_foreign_address').one()
             self.assertFalse(record.client_visible)
             self.assertEqual(CaseAnswer.query.filter_by(case_id=21,question_id=record.id).one().answer_text,'Yes')
+        response=self.client.get('/client/cases/21/questionnaire?q=last_foreign')
+        self.assertIn('¿Cuál fue su dirección más reciente fuera de Estados Unidos?'.encode(),response.data)
+
+    def test_requested_pdf_defaults_marriage_total_and_answer_only_continuations(self):
+        self.put({'marriages':'4','married_more_than_once':'Yes','ex1_first':'LATEST EX',
+                  'work_count':'2','work2_employer':'EXAMPLE COMPANY','work2_occupation':'Teacher',
+                  'entry_type':'Other / unsure','entry_details':'This is only the answer.'})
+        with self.app.app_context():
+            case=db.session.get(Case,21)
+            values,notes=managed.pdf_values(case)
+            for stem in ('Pt2Line4_CB','Pt2Line5_CB'):
+                for choice in managed.button_choices(7,stem):
+                    self.assertEqual(values[choice['field']],'/N' if choice['value']=='No' else '/Off')
+            for choice in managed.button_choices(8,'Pt3Line1_CB',{f'/{n}':(str(n),str(n)) for n in range(6)}):
+                self.assertEqual(values[choice['field']],'/4' if choice['state']=='/4' else '/Off')
+            self.assertEqual(values[pdf_field(10,'Pt6Line3_TimesMarried[0]')['name']],'4')
+            self.assertIn('ex1_first',[q['key'] for q in managed.questions(case)])
+            self.assertFalse(any(q['key'].startswith('ex2_') for q in managed.questions(case)))
+            self.assertIn(((2,1,11),'This is only the answer.'),notes)
+            continuation='\n'.join(text for _,text in notes)
+            self.assertIn('Company Name: EXAMPLE COMPANY',continuation)
+            self.assertIn('Occupation: Teacher',continuation)
+            self.assertNotIn('if you work for yourself',continuation)
+            self.assertNotIn('Describe your entry',continuation)
+        response=self.client.get('/client/cases/21/questionnaire?q=marital')
+        self.assertIn('¿Cuántas veces en total usted se ha casado legalmente?'.encode(),response.data)
 
     def test_address_history_unit_input_is_consistent_and_saved_type_is_preserved(self):
         self.put({'address_total_count':'3','address1_unit':'2','address1_unit_type':'Apartment'})

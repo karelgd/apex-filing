@@ -141,7 +141,7 @@ def schema():
     prior=['Pt1Line18_PriorStreetName[0]','Pt1Line18_PriorAddress_Number[0]','Pt1Line18_PriorCity[0]','Pt1Line18_PriorProvince[0]','Pt1Line18_PriorPostalCode[0]','Pt1Line18_PriorCountry[0]','Pt1Line18_PriorDateFrom[0]','Pt1Line18PriorDateTo[0]']
     for row in range(1,MAX_ROWS+1):
         address(f'address{row}',4,prior if row==1 else None,when={'address_count':{'at_least':row}},block=f'Address {row} / Dirección {row}',dates=True)
-    group('last_foreign','Your last address outside the United States','Su última dirección fuera de Estados Unidos',4,{'has_foreign_address':'Yes'})
+    group('last_foreign','What was your most recent address outside the United States?','¿Cuál fue su dirección más reciente fuera de Estados Unidos?',4)
     address('foreign',4,['Pt1Line18_RecentStreetName[0]','Pt1Line18_RecentNumber[0]','Pt1Line18_RecentCity[0]','Pt1Line18_RecentProvince[0]','Pt1Line18_RecentPostalCode[0]','Pt1Line18_RecentCountry[0]','Pt1Line18_RecentDateFrom[0]','Pt1Line18_RecentDateTo[0]'],dates=True)
     group('social_security','Social Security','Seguro Social',4)
     yesno('has_ssn','Has Social Security ever issued you a card?','¿El Seguro Social le ha emitido una tarjeta?',4,'Pt1Line19_YN')
@@ -189,7 +189,7 @@ def schema():
     group('marital','Your marital history','Su historial matrimonial',10)
     labels={'/1':('Single, never married','Soltero, nunca casado'),'/2':('Married','Casado'),'/3':('Divorced','Divorciado'),'/4':('Widowed','Viudo'),'/5':('Marriage annulled','Matrimonio anulado'),'/7':('Legally separated','Separado legalmente')}
     add('marital_status','Current marital status','Estado civil actual',kind='select',choices=button_choices(10,'Pt6Line1_MaritalStatus',labels))
-    add('marriages','How many times have you been married?','¿Cuántas veces se ha casado?',(10,'Pt6Line3_TimesMarried[0]'),kind='number',minimum=0,maximum=MAX_ROWS)
+    add('marriages','How many times in total have you been legally married?','¿Cuántas veces en total usted se ha casado legalmente?',(10,'Pt6Line3_TimesMarried[0]'),kind='number',minimum=0,maximum=999)
     add('spouse_military','Is your spouse currently a member of the U.S. armed forces or Coast Guard?','¿Su cónyuge pertenece actualmente a las Fuerzas Armadas o la Guardia Costera de Estados Unidos?',kind='select',
         choices=button_choices(10,'Pt5Line2_YNNA',{'/Y':('Yes','Sí'),'/N':('No','No'),'/A':('Not applicable','No aplica')}),when={'marital_status':['Married','Legally separated']})
     group('spouse','Your current spouse','Su cónyuge actual',10,{'marital_status':['Married','Legally separated']})
@@ -277,4 +277,11 @@ def schema():
         selected_group['fields'].insert(selected_group['fields'].index(unit['key']),inserted['key'])
     if len({q['key'] for q in questions}) != len(questions):
         raise ValueError('Managed I-485 question keys must be unique.')
+    translation_keys={'entry_details','prior_entries','visa_denied_details','court_details','relief_details',
+                      'detained_details','crime_details','foreign_occupation'}
+    translation_keys.update(f'work{row}_occupation' for row in range(1,MAX_ROWS+1))
+    translation_keys.update(f'org{row}_{key}' for row in range(1,MAX_ROWS+1) for key in ('purpose','role'))
+    for question in questions:
+        question['form_code']=CODE
+        question['translate_to_english']=question['key'] in translation_keys
     return dict(groups=groups,questions=questions)

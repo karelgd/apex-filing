@@ -6775,7 +6775,7 @@ def register_routes(app, csrf):
         if not can_use_form_filler_for_current_user():
             abort(403)
         case = query_case_for_role(case_id)
-        if case.case_type != managed_forms.CODE:
+        if case.case_type not in (managed_forms.CODE, 'I-485-CAA-20260918'):
             abort(404)
         from managed_translation import translate
         response = jsonify(translate(case, retry=request.form.get("retry") == "1"))
